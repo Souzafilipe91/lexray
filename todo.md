@@ -46,3 +46,6 @@
 ## Frontend - Auth
 - [x] Login flow via OAuth for protected features
 - [x] Auth-gated routes for upload, dashboard, and history
+
+## Bugs
+- [x] Fix "parse is not a function" error on /upload when analyzing PDF
