@@ -1,0 +1,347 @@
+import Navbar from "@/components/Navbar";
+import { trpc } from "@/lib/trpc";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Shield,
+  AlertTriangle,
+  CheckCircle,
+  ArrowLeft,
+  FileText,
+  Loader2,
+  Scale,
+  Lock,
+  Gavel,
+  MapPin,
+  ChevronDown,
+  ChevronUp,
+  AlertCircle,
+} from "lucide-react";
+import { useParams, useLocation } from "wouter";
+import { useState, useMemo } from "react";
+import type { PontoAtencao, RiskLevel } from "@shared/../shared/analysis";
+
+const riskConfig: Record<
+  RiskLevel,
+  { color: string; bg: string; border: string; label: string; icon: typeof AlertTriangle }
+> = {
+  ALTO: {
+    color: "text-red-400",
+    bg: "bg-red-500/10",
+    border: "border-red-500/30",
+    label: "Alto Risco",
+    icon: AlertTriangle,
+  },
+  MEDIO: {
+    color: "text-amber-400",
+    bg: "bg-amber-500/10",
+    border: "border-amber-500/30",
+    label: "Médio Risco",
+    icon: AlertCircle,
+  },
+  BAIXO: {
+    color: "text-emerald-400",
+    bg: "bg-emerald-500/10",
+    border: "border-emerald-500/30",
+    label: "Baixo Risco",
+    icon: CheckCircle,
+  },
+};
+
+const categoryIcons: Record<string, typeof Scale> = {
+  "Rescisão": Gavel,
+  "Propriedade Intelectual": Lock,
+  "Responsabilidade Civil": Shield,
+  "Foro": MapPin,
+};
+
+function RiskBadge({ level }: { level: RiskLevel }) {
+  const config = riskConfig[level] || riskConfig.BAIXO;
+  const Icon = config.icon;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${config.bg} ${config.color} ${config.border} border`}
+    >
+      <Icon className="h-3.5 w-3.5" />
+      {config.label}
+    </span>
+  );
+}
+
+function PontoCard({ ponto }: { ponto: PontoAtencao }) {
+  const [expanded, setExpanded] = useState(false);
+  const config = riskConfig[ponto.nivel_risco] || riskConfig.BAIXO;
+
+  return (
+    <Card className={`${config.border} border`}>
+      <CardContent className="p-5">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded">
+              {ponto.categoria}
+            </span>
+            <RiskBadge level={ponto.nivel_risco} />
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setExpanded(!expanded)}
+            className="shrink-0"
+          >
+            {expanded ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </Button>
+        </div>
+
+        <p className="text-sm text-foreground leading-relaxed mb-2">
+          {ponto.explicacao_risco}
+        </p>
+
+        {expanded && (
+          <div className="mt-4 space-y-4">
+            <div className="rounded-lg bg-muted/50 p-4">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+                Cláusula Original
+              </p>
+              <p className="text-sm text-foreground italic leading-relaxed">
+                "{ponto.clausula_original}"
+              </p>
+            </div>
+            <div className="rounded-lg bg-primary/5 border border-primary/10 p-4">
+              <p className="text-xs font-medium text-primary uppercase tracking-wider mb-2">
+                Sugestão de Mercado
+              </p>
+              <p className="text-sm text-foreground leading-relaxed">
+                {ponto.sugestao_mercado}
+              </p>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function Dashboard() {
+  const params = useParams<{ id: string }>();
+  const [, setLocation] = useLocation();
+  const id = parseInt(params.id || "0");
+
+  const { data, isLoading, error } = trpc.analysis.getById.useQuery(
+    { id },
+    { enabled: id > 0 }
+  );
+
+  const pontosAtencao = useMemo(() => {
+    if (!data?.pontosAtencao) return [];
+    return data.pontosAtencao as PontoAtencao[];
+  }, [data]);
+
+  const clausulasFaltantes = useMemo(() => {
+    if (!data?.clausulasFaltantes) return [];
+    return data.clausulasFaltantes as string[];
+  }, [data]);
+
+  const REQUIRED_CATEGORIES = [
+    "Rescisão",
+    "Propriedade Intelectual",
+    "Responsabilidade Civil",
+    "Foro",
+  ];
+
+  const groupedByCategory = useMemo(() => {
+    const groups: Record<string, PontoAtencao[]> = {};
+    for (const cat of REQUIRED_CATEGORIES) {
+      groups[cat] = [];
+    }
+    for (const p of pontosAtencao) {
+      const cat = p.categoria || "Outros";
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push(p);
+    }
+    return groups;
+  }, [pontosAtencao]);
+
+  const riskCounts = useMemo(() => {
+    return {
+      ALTO: pontosAtencao.filter((p) => p.nivel_risco === "ALTO").length,
+      MEDIO: pontosAtencao.filter((p) => p.nivel_risco === "MEDIO").length,
+      BAIXO: pontosAtencao.filter((p) => p.nivel_risco === "BAIXO").length,
+    };
+  }, [pontosAtencao]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <Navbar />
+        <div className="flex items-center justify-center py-32">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <Navbar />
+        <div className="container py-12 text-center">
+          <p className="text-muted-foreground">Análise não encontrada.</p>
+          <Button
+            variant="outline"
+            className="mt-4"
+            onClick={() => setLocation("/history")}
+          >
+            Voltar ao Histórico
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const overallRisk = (data.riskScore as RiskLevel) || "BAIXO";
+  const overallConfig = riskConfig[overallRisk];
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <Navbar />
+
+      <div className="container py-8 max-w-5xl mx-auto">
+        <div className="flex items-center gap-3 mb-8">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setLocation("/history")}
+          >
+            <ArrowLeft className="h-4 w-4 mr-1" />
+            Voltar
+          </Button>
+        </div>
+
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight mb-1">
+              Dashboard de Risco
+            </h1>
+            <div className="flex items-center gap-2 text-muted-foreground text-sm">
+              <FileText className="h-4 w-4" />
+              {data.fileName}
+            </div>
+          </div>
+          <RiskBadge level={overallRisk} />
+        </div>
+
+        <div className="grid grid-cols-3 gap-4 mb-8">
+          <Card className="border-red-500/20">
+            <CardContent className="py-4 text-center">
+              <p className="text-3xl font-bold text-red-400">
+                {riskCounts.ALTO}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">Alto Risco</p>
+            </CardContent>
+          </Card>
+          <Card className="border-amber-500/20">
+            <CardContent className="py-4 text-center">
+              <p className="text-3xl font-bold text-amber-400">
+                {riskCounts.MEDIO}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">Médio Risco</p>
+            </CardContent>
+          </Card>
+          <Card className="border-emerald-500/20">
+            <CardContent className="py-4 text-center">
+              <p className="text-3xl font-bold text-emerald-400">
+                {riskCounts.BAIXO}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">Baixo Risco</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {data.resumoGeral && (
+          <Card className="mb-8">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <FileText className="h-5 w-5 text-primary" />
+                Resumo Geral
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+                {data.resumoGeral}
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        <div className="space-y-8 mb-8">
+          {Object.entries(groupedByCategory).map(([category, pontos]) => {
+            const CategoryIcon = categoryIcons[category] || Shield;
+            return (
+              <div key={category}>
+                <div className="flex items-center gap-2 mb-4">
+                  <CategoryIcon className="h-5 w-5 text-primary" />
+                  <h2 className="text-lg font-semibold">{category}</h2>
+                  <Badge variant="secondary" className="ml-auto">
+                    {pontos.length} {pontos.length === 1 ? "item" : "itens"}
+                  </Badge>
+                </div>
+                <div className="space-y-3">
+                  {pontos.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-border/50 p-4 text-center">
+                      <CheckCircle className="h-5 w-5 text-emerald-400 mx-auto mb-2" />
+                      <p className="text-sm text-muted-foreground">
+                        Nenhum ponto de atenção identificado nesta categoria.
+                      </p>
+                    </div>
+                  ) : (
+                    pontos.map((ponto, idx) => (
+                      <PontoCard key={`${category}-${idx}`} ponto={ponto} />
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {clausulasFaltantes.length > 0 && (
+          <Card className="border-amber-500/20">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-amber-400" />
+                Cláusulas Faltantes
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-2">
+                {clausulasFaltantes.map((clause, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2 text-sm text-muted-foreground"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400 mt-2 shrink-0" />
+                    {clause}
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
+
+        <div className="mt-8 flex gap-3">
+          <Button variant="outline" onClick={() => setLocation("/upload")}>
+            Nova Auditoria
+          </Button>
+          <Button variant="outline" onClick={() => setLocation("/history")}>
+            Ver Histórico
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

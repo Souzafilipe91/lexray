@@ -1,0 +1,48 @@
+# LexRay - Project TODO
+
+## Database & Schema
+- [x] Create analyses table for storing audit results per user
+- [x] Generate and apply migration SQL
+
+## Backend (tRPC + Server)
+- [x] Install pdf-parse for PDF text extraction
+- [x] Create PDF text extraction utility (server-side, discard file after extraction - LGPD)
+- [x] Create LLM integration with structured JSON response for contract audit
+- [x] Create tRPC procedure for contract upload and analysis (protected)
+- [x] Create tRPC procedure for listing user analysis history (protected)
+- [x] Create tRPC procedure for fetching single analysis detail (protected)
+- [x] Create tRPC procedure for deleting an analysis (protected)
+- [x] Write vitest tests for backend procedures
+
+## Frontend - Theme & Layout
+- [x] Configure dark corporate theme (index.css color palette)
+- [x] Add professional font (Inter) via Google Fonts
+- [x] Set ThemeProvider to dark mode
+
+## Frontend - Landing Page
+- [x] Hero section with LexRay branding and value proposition
+- [x] OAB legal disclaimer section (mandatory, visible)
+- [x] CTA button to start audit
+- [x] Features/how-it-works section
+
+## Frontend - Upload Page
+- [x] PDF upload interface with drag-and-drop
+- [x] File type validation (PDF only)
+- [x] File size validation (max 10MB)
+- [x] Loading state with progress feedback during AI processing
+
+## Frontend - Risk Dashboard
+- [x] Risk summary card with general overview
+- [x] Traffic light color coding (red=ALTO, yellow=MEDIO, green=BAIXO)
+- [x] Cards organized by category (Rescisão, Propriedade Intelectual, Responsabilidade Civil, Foro)
+- [x] Each card shows: categoria, nivel_risco, clausula_original, explicacao_risco, sugestao_mercado
+- [x] Missing clauses section (clausulas_faltantes)
+
+## Frontend - History
+- [x] Analysis history page listing past audits
+- [x] Click to view full analysis detail
+- [x] Delete analysis option
+
+## Frontend - Auth
+- [x] Login flow via OAuth for protected features
+- [x] Auth-gated routes for upload, dashboard, and history

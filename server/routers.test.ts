@@ -1,0 +1,209 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { appRouter } from "./routers";
+import type { TrpcContext } from "./_core/context";
+
+vi.mock("./pdf-extract", () => ({
+  extractTextFromPdf: vi.fn().mockResolvedValue("Texto do contrato extraído para teste."),
+}));
+
+vi.mock("./llm-analysis", () => ({
+  analyzeContract: vi.fn().mockResolvedValue({
+    resumo_geral: "Contrato com riscos moderados.",
+    pontos_atencao: [
+      {
+        categoria: "Rescisão",
+        nivel_risco: "ALTO",
+        clausula_original: "Cláusula 5.1",
+        explicacao_risco: "Permite rescisão unilateral.",
+        sugestao_mercado: "Incluir aviso prévio de 30 dias.",
+      },
+    ],
+    clausulas_faltantes: ["Cláusula de confidencialidade"],
+  }),
+  computeOverallRisk: vi.fn().mockReturnValue("ALTO"),
+}));
+
+const mockAnalysis = {
+  id: 1,
+  userId: 1,
+  fileName: "contrato.pdf",
+  resumoGeral: "Contrato com riscos moderados.",
+  pontosAtencao: [
+    {
+      categoria: "Rescisão",
+      nivel_risco: "ALTO",
+      clausula_original: "Cláusula 5.1",
+      explicacao_risco: "Permite rescisão unilateral.",
+      sugestao_mercado: "Incluir aviso prévio de 30 dias.",
+    },
+  ],
+  clausulasFaltantes: ["Cláusula de confidencialidade"],
+  riskScore: "ALTO",
+  createdAt: new Date(),
+};
+
+vi.mock("./db", () => ({
+  createAnalysis: vi.fn().mockResolvedValue({
+    id: 1,
+    fileName: "contrato.pdf",
+    createdAt: new Date(),
+  }),
+  getAnalysesByUser: vi.fn().mockResolvedValue([
+    {
+      id: 1,
+      fileName: "contrato.pdf",
+      riskScore: "ALTO",
+      createdAt: new Date(),
+    },
+  ]),
+  getAnalysisById: vi.fn().mockImplementation((id: number, userId: number) => {
+    if (id === 1 && userId === 1) return Promise.resolve(mockAnalysis);
+    return Promise.resolve(null);
+  }),
+  deleteAnalysis: vi.fn().mockResolvedValue(undefined),
+  upsertUser: vi.fn(),
+  getUserByOpenId: vi.fn(),
+}));
+
+type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
+
+function createAuthContext(): TrpcContext {
+  const user: AuthenticatedUser = {
+    id: 1,
+    openId: "test-user-123",
+    email: "test@example.com",
+    name: "Test User",
+    loginMethod: "manus",
+    role: "user",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    lastSignedIn: new Date(),
+  };
+
+  return {
+    user,
+    req: {
+      protocol: "https",
+      headers: {},
+    } as TrpcContext["req"],
+    res: {
+      clearCookie: vi.fn(),
+    } as unknown as TrpcContext["res"],
+  };
+}
+
+function createUnauthContext(): TrpcContext {
+  return {
+    user: null,
+    req: {
+      protocol: "https",
+      headers: {},
+    } as TrpcContext["req"],
+    res: {
+      clearCookie: vi.fn(),
+    } as unknown as TrpcContext["res"],
+  };
+}
+
+describe("analysis.analyze", () => {
+  it("analyzes a PDF and returns structured result", async () => {
+    const ctx = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    const fakeBase64 = Buffer.from("fake pdf content").toString("base64");
+    const result = await caller.analysis.analyze({
+      fileBase64: fakeBase64,
+      fileName: "contrato.pdf",
+    });
+
+    expect(result).toBeDefined();
+    expect(result.id).toBe(1);
+    expect(result.fileName).toBe("contrato.pdf");
+    expect(result.riskScore).toBe("ALTO");
+    expect(result.resumoGeral).toBe("Contrato com riscos moderados.");
+    expect(result.pontosAtencao).toHaveLength(1);
+    expect(result.pontosAtencao[0].categoria).toBe("Rescisão");
+    expect(result.clausulasFaltantes).toContain("Cláusula de confidencialidade");
+  });
+
+  it("rejects unauthenticated users", async () => {
+    const ctx = createUnauthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(
+      caller.analysis.analyze({
+        fileBase64: "dGVzdA==",
+        fileName: "test.pdf",
+      })
+    ).rejects.toThrow();
+  });
+});
+
+describe("analysis.list", () => {
+  it("returns list of analyses for authenticated user", async () => {
+    const ctx = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    const result = await caller.analysis.list();
+
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe(1);
+    expect(result[0].fileName).toBe("contrato.pdf");
+    expect(result[0].riskScore).toBe("ALTO");
+  });
+
+  it("rejects unauthenticated users", async () => {
+    const ctx = createUnauthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(caller.analysis.list()).rejects.toThrow();
+  });
+});
+
+describe("analysis.getById", () => {
+  it("returns analysis detail for valid id", async () => {
+    const ctx = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    const result = await caller.analysis.getById({ id: 1 });
+
+    expect(result).toBeDefined();
+    expect(result.id).toBe(1);
+    expect(result.resumoGeral).toBe("Contrato com riscos moderados.");
+    expect(result.pontosAtencao).toHaveLength(1);
+  });
+
+  it("throws error for non-existent analysis", async () => {
+    const ctx = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(caller.analysis.getById({ id: 999 })).rejects.toThrow(
+      "Análise não encontrada"
+    );
+  });
+
+  it("rejects unauthenticated users", async () => {
+    const ctx = createUnauthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(caller.analysis.getById({ id: 1 })).rejects.toThrow();
+  });
+});
+
+describe("analysis.delete", () => {
+  it("deletes analysis successfully", async () => {
+    const ctx = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    const result = await caller.analysis.delete({ id: 1 });
+
+    expect(result).toEqual({ success: true });
+  });
+
+  it("rejects unauthenticated users", async () => {
+    const ctx = createUnauthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(caller.analysis.delete({ id: 1 })).rejects.toThrow();
+  });
+});
