@@ -11,6 +11,8 @@ import {
   getAnalysisById,
   deleteAnalysis,
 } from "./db";
+import { renderReportHtml, generatePdfBuffer } from "./pdf-report";
+import type { PontoAtencao } from "../shared/analysis";
 
 export const appRouter = router({
   system: systemRouter,
@@ -80,6 +82,24 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         await deleteAnalysis(input.id, ctx.user.id);
         return { success: true };
+      }),
+
+    exportPdf: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const record = await getAnalysisById(input.id, ctx.user.id);
+        if (!record) {
+          throw new Error("Análise não encontrada");
+        }
+
+        const html = renderReportHtml(
+          record.resumoGeral || "",
+          (record.pontosAtencao as PontoAtencao[]) || [],
+          (record.clausulasFaltantes as string[]) || []
+        );
+
+        const pdfBuffer = await generatePdfBuffer(html);
+        return { pdfBase64: pdfBuffer.toString("base64") };
       }),
   }),
 });

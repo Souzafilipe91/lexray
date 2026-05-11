@@ -49,3 +49,9 @@
 
 ## Bugs
 - [x] Fix "parse is not a function" error on /upload when analyzing PDF
+
+## Export PDF Feature
+- [x] Create HTML template for PDF report with dark mode styling
+- [x] Create tRPC procedure to generate PDF from analysis data (server-side)
+- [x] Add "Exportar PDF" button on the Dashboard page
+- [x] Write vitest test for PDF export procedure

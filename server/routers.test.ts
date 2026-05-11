@@ -42,6 +42,11 @@ const mockAnalysis = {
   createdAt: new Date(),
 };
 
+vi.mock("./pdf-report", () => ({
+  renderReportHtml: vi.fn().mockReturnValue("<html>mock</html>"),
+  generatePdfBuffer: vi.fn().mockResolvedValue(Buffer.from("fake-pdf-content")),
+}));
+
 vi.mock("./db", () => ({
   createAnalysis: vi.fn().mockResolvedValue({
     id: 1,
@@ -205,5 +210,36 @@ describe("analysis.delete", () => {
     const caller = appRouter.createCaller(ctx);
 
     await expect(caller.analysis.delete({ id: 1 })).rejects.toThrow();
+  });
+});
+
+describe("analysis.exportPdf", () => {
+  it("generates PDF and returns base64 for valid analysis", async () => {
+    const ctx = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    const result = await caller.analysis.exportPdf({ id: 1 });
+
+    expect(result).toBeDefined();
+    expect(result.pdfBase64).toBeTruthy();
+    expect(typeof result.pdfBase64).toBe("string");
+    const decoded = Buffer.from(result.pdfBase64, "base64").toString();
+    expect(decoded).toBe("fake-pdf-content");
+  });
+
+  it("throws error for non-existent analysis", async () => {
+    const ctx = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(caller.analysis.exportPdf({ id: 999 })).rejects.toThrow(
+      "An\u00e1lise n\u00e3o encontrada"
+    );
+  });
+
+  it("rejects unauthenticated users", async () => {
+    const ctx = createUnauthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(caller.analysis.exportPdf({ id: 1 })).rejects.toThrow();
   });
 });

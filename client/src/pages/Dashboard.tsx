@@ -17,7 +17,9 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
+  Download,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useParams, useLocation } from "wouter";
 import { useState, useMemo } from "react";
 import type { PontoAtencao, RiskLevel } from "@shared/../shared/analysis";
@@ -130,6 +132,30 @@ export default function Dashboard() {
   const params = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
   const id = parseInt(params.id || "0");
+
+  const exportPdfMutation = trpc.analysis.exportPdf.useMutation({
+    onSuccess: (data) => {
+      const byteChars = atob(data.pdfBase64);
+      const byteNumbers = new Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i++) {
+        byteNumbers[i] = byteChars.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Relatorio_Auditoria_LexRay.pdf";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("Relatório PDF exportado com sucesso!");
+    },
+    onError: () => {
+      toast.error("Erro ao gerar o relatório PDF.");
+    },
+  });
 
   const { data, isLoading, error } = trpc.analysis.getById.useQuery(
     { id },
@@ -333,7 +359,19 @@ export default function Dashboard() {
           </Card>
         )}
 
-        <div className="mt-8 flex gap-3">
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Button
+            onClick={() => exportPdfMutation.mutate({ id })}
+            disabled={exportPdfMutation.isPending}
+            className="gap-2"
+          >
+            {exportPdfMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            Exportar PDF
+          </Button>
           <Button variant="outline" onClick={() => setLocation("/upload")}>
             Nova Auditoria
           </Button>
