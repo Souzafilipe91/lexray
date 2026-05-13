@@ -55,3 +55,9 @@
 - [x] Create tRPC procedure to generate PDF from analysis data (server-side)
 - [x] Add "Exportar PDF" button on the Dashboard page
 - [x] Write vitest test for PDF export procedure
+
+## Deploy & Documentation (v1.0)
+- [x] Review and fix any remaining code issues for production
+- [x] Create DEPLOY.md with full architecture documentation
+- [ ] Export code to GitHub repository
+- [ ] Create final checkpoint for Publish
