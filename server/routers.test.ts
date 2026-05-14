@@ -22,6 +22,9 @@ vi.mock("./llm-analysis", () => ({
     clausulas_faltantes: ["Cláusula de vistoria do imóvel"],
   }),
   computeOverallRisk: vi.fn().mockReturnValue("ALTO"),
+  generateNegotiationEmail: vi.fn().mockResolvedValue(
+    "Prezado(a),\n\nVenho por meio deste solicitar a revisão das cláusulas...\n\nAtenciosamente,"
+  ),
 }));
 
 const mockAnalysis = {
@@ -217,6 +220,36 @@ describe("analysis.delete", () => {
     const caller = appRouter.createCaller(ctx);
 
     await expect(caller.analysis.delete({ id: 1 })).rejects.toThrow();
+  });
+});
+
+describe("analysis.generateEmail", () => {
+  it("generates negotiation email for valid analysis", async () => {
+    const ctx = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    const result = await caller.analysis.generateEmail({ id: 1 });
+
+    expect(result).toBeDefined();
+    expect(result.emailText).toBeTruthy();
+    expect(typeof result.emailText).toBe("string");
+    expect(result.emailText).toContain("Prezado");
+  });
+
+  it("throws error for non-existent analysis", async () => {
+    const ctx = createAuthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(caller.analysis.generateEmail({ id: 999 })).rejects.toThrow(
+      "Análise não encontrada"
+    );
+  });
+
+  it("rejects unauthenticated users", async () => {
+    const ctx = createUnauthContext();
+    const caller = appRouter.createCaller(ctx);
+
+    await expect(caller.analysis.generateEmail({ id: 1 })).rejects.toThrow();
   });
 });
 

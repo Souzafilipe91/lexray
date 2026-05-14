@@ -4,6 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
   Shield,
   AlertTriangle,
   CheckCircle,
@@ -15,6 +23,9 @@ import {
   AlertCircle,
   Download,
   Tag,
+  Mail,
+  Copy,
+  Check,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useParams, useLocation } from "wouter";
@@ -123,6 +134,10 @@ export default function Dashboard() {
   const [, setLocation] = useLocation();
   const id = parseInt(params.id || "0");
 
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [generatedEmail, setGeneratedEmail] = useState("");
+  const [copied, setCopied] = useState(false);
+
   const exportPdfMutation = trpc.analysis.exportPdf.useMutation({
     onSuccess: (data) => {
       const byteChars = atob(data.pdfBase64);
@@ -144,6 +159,16 @@ export default function Dashboard() {
     },
     onError: () => {
       toast.error("Erro ao gerar o relatório PDF.");
+    },
+  });
+
+  const generateEmailMutation = trpc.analysis.generateEmail.useMutation({
+    onSuccess: (data) => {
+      setGeneratedEmail(data.emailText);
+      setEmailModalOpen(true);
+    },
+    onError: () => {
+      toast.error("Erro ao gerar o e-mail de negociação.");
     },
   });
 
@@ -179,6 +204,17 @@ export default function Dashboard() {
       BAIXO: pontosAtencao.filter((p) => p.nivel_risco === "BAIXO").length,
     };
   }, [pontosAtencao]);
+
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(generatedEmail);
+      setCopied(true);
+      toast.success("E-mail copiado para a área de transferência!");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Não foi possível copiar. Selecione o texto manualmente.");
+    }
+  };
 
   if (isLoading) {
     return (
@@ -250,6 +286,7 @@ export default function Dashboard() {
           </div>
         )}
 
+        {/* Risk summary cards */}
         <div className="grid grid-cols-3 gap-4 mb-8">
           <Card className="border-red-500/20">
             <CardContent className="py-4 text-center">
@@ -277,6 +314,7 @@ export default function Dashboard() {
           </Card>
         </div>
 
+        {/* General summary */}
         {data.resumoGeral && (
           <Card className="mb-8">
             <CardHeader>
@@ -293,6 +331,7 @@ export default function Dashboard() {
           </Card>
         )}
 
+        {/* Dynamic category sections */}
         <div className="space-y-8 mb-8">
           {Object.entries(groupedByCategory).map(([category, pontos]) => (
             <div key={category}>
@@ -312,6 +351,7 @@ export default function Dashboard() {
           ))}
         </div>
 
+        {/* Missing clauses */}
         {clausulasFaltantes.length > 0 && (
           <Card className="border-amber-500/20">
             <CardHeader>
@@ -336,6 +376,7 @@ export default function Dashboard() {
           </Card>
         )}
 
+        {/* Action buttons */}
         <div className="mt-8 flex flex-wrap gap-3">
           <Button
             onClick={() => exportPdfMutation.mutate({ id })}
@@ -349,6 +390,19 @@ export default function Dashboard() {
             )}
             Exportar PDF
           </Button>
+          <Button
+            variant="secondary"
+            onClick={() => generateEmailMutation.mutate({ id })}
+            disabled={generateEmailMutation.isPending}
+            className="gap-2"
+          >
+            {generateEmailMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Mail className="h-4 w-4" />
+            )}
+            Gerar E-mail de Negociação
+          </Button>
           <Button variant="outline" onClick={() => setLocation("/upload")}>
             Nova Auditoria
           </Button>
@@ -357,6 +411,43 @@ export default function Dashboard() {
           </Button>
         </div>
       </div>
+
+      {/* Negotiation Email Modal */}
+      <Dialog open={emailModalOpen} onOpenChange={setEmailModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="h-5 w-5 text-primary" />
+              E-mail de Negociação
+            </DialogTitle>
+            <DialogDescription>
+              E-mail gerado pela IA para solicitar a alteração das cláusulas
+              problemáticas. Revise e personalize antes de enviar.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto my-4 rounded-lg bg-muted/50 border p-5">
+            <pre className="text-sm text-foreground whitespace-pre-wrap font-sans leading-relaxed">
+              {generatedEmail}
+            </pre>
+          </div>
+          <DialogFooter className="flex-row gap-2 sm:justify-between">
+            <Button
+              variant="outline"
+              onClick={() => setEmailModalOpen(false)}
+            >
+              Fechar
+            </Button>
+            <Button onClick={handleCopyEmail} className="gap-2">
+              {copied ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+              {copied ? "Copiado!" : "Copiar para Área de Transferência"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

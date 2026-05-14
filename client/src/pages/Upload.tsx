@@ -21,6 +21,18 @@ import { toast } from "sonner";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ACCEPTED_TYPE = "application/pdf";
 
+/** Mensagens dinâmicas que rotacionam a cada 4 segundos durante a análise */
+const LOADING_MESSAGES = [
+  { title: "Extraindo texto do documento...", desc: "Lendo o conteúdo do seu PDF." },
+  { title: "Identificando tipo de contrato...", desc: "A IA está classificando o documento." },
+  { title: "Definindo categorias de risco...", desc: "Selecionando os pilares de análise mais relevantes." },
+  { title: "Avaliando riscos contratuais...", desc: "Cada cláusula está sendo examinada individualmente." },
+  { title: "Analisando cláusulas críticas...", desc: "Verificando pontos de atenção para o contratante." },
+  { title: "Comparando com padrões de mercado...", desc: "Gerando sugestões de melhoria baseadas em boas práticas." },
+  { title: "Verificando cláusulas faltantes...", desc: "Identificando omissões importantes no contrato." },
+  { title: "Montando o dashboard de risco...", desc: "Quase pronto! Organizando os resultados para você." },
+];
+
 export default function Upload() {
   const { user, loading: authLoading, isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
@@ -28,19 +40,34 @@ export default function Upload() {
   const [dragOver, setDragOver] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [messageIndex, setMessageIndex] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const progressInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+  const messageInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const clearAllIntervals = () => {
+    if (progressInterval.current) {
+      clearInterval(progressInterval.current);
+      progressInterval.current = null;
+    }
+    if (messageInterval.current) {
+      clearInterval(messageInterval.current);
+      messageInterval.current = null;
+    }
+  };
 
   const analyzeMutation = trpc.analysis.analyze.useMutation({
     onSuccess: (data) => {
-      if (progressInterval.current) clearInterval(progressInterval.current);
+      clearAllIntervals();
       setProgress(100);
+      setMessageIndex(LOADING_MESSAGES.length - 1);
       toast.success("Análise concluída!");
       setTimeout(() => setLocation(`/dashboard/${data.id}`), 500);
     },
     onError: (error) => {
-      if (progressInterval.current) clearInterval(progressInterval.current);
+      clearAllIntervals();
       setProgress(0);
+      setMessageIndex(0);
       toast.error(error.message || "Erro ao analisar o contrato.");
     },
   });
@@ -50,6 +77,11 @@ export default function Upload() {
       window.location.href = getLoginUrl();
     }
   }, [authLoading, isAuthenticated]);
+
+  // Cleanup intervals on unmount
+  useEffect(() => {
+    return () => clearAllIntervals();
+  }, []);
 
   const validateFile = useCallback((f: File): string | null => {
     if (f.type !== ACCEPTED_TYPE) {
@@ -87,12 +119,23 @@ export default function Upload() {
     if (!file || !termsAccepted) return;
 
     setProgress(5);
+    setMessageIndex(0);
+
+    // Progress bar: increment smoothly
     progressInterval.current = setInterval(() => {
       setProgress((prev) => {
         if (prev >= 90) return prev;
-        return prev + Math.random() * 8;
+        return prev + Math.random() * 6;
       });
     }, 800);
+
+    // Rotating messages: change every 4 seconds
+    messageInterval.current = setInterval(() => {
+      setMessageIndex((prev) => {
+        if (prev >= LOADING_MESSAGES.length - 1) return prev;
+        return prev + 1;
+      });
+    }, 4000);
 
     const reader = new FileReader();
     reader.onload = () => {
@@ -115,6 +158,8 @@ export default function Upload() {
       </div>
     );
   }
+
+  const currentMessage = LOADING_MESSAGES[messageIndex] || LOADING_MESSAGES[0];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -139,13 +184,12 @@ export default function Upload() {
                     <Loader2 className="h-10 w-10 animate-spin text-primary" />
                   </div>
                 </div>
-                <div className="text-center">
-                  <h3 className="text-lg font-semibold mb-1">
-                    Analisando contrato...
+                <div className="text-center min-h-[60px] flex flex-col justify-center">
+                  <h3 className="text-lg font-semibold mb-1 transition-all duration-500">
+                    {currentMessage.title}
                   </h3>
-                  <p className="text-sm text-muted-foreground">
-                    A IA está auditando as cláusulas do seu contrato. Isso pode
-                    levar alguns segundos.
+                  <p className="text-sm text-muted-foreground transition-all duration-500">
+                    {currentMessage.desc}
                   </p>
                 </div>
                 <div className="w-full max-w-sm">
@@ -153,6 +197,20 @@ export default function Upload() {
                   <p className="text-xs text-muted-foreground text-center mt-2">
                     {Math.round(progress)}% concluído
                   </p>
+                </div>
+
+                {/* Step indicators */}
+                <div className="flex gap-1.5 mt-2">
+                  {LOADING_MESSAGES.map((_, idx) => (
+                    <div
+                      key={idx}
+                      className={`h-1.5 w-6 rounded-full transition-colors duration-300 ${
+                        idx <= messageIndex
+                          ? "bg-primary"
+                          : "bg-muted"
+                      }`}
+                    />
+                  ))}
                 </div>
               </div>
             </CardContent>

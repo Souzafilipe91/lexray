@@ -12,6 +12,7 @@ import {
   deleteAnalysis,
 } from "./db";
 import { renderReportHtml, generatePdfBuffer } from "./pdf-report";
+import { generateNegotiationEmail } from "./llm-analysis";
 import type { PontoAtencao } from "../shared/analysis";
 
 export const appRouter = router({
@@ -84,6 +85,27 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         await deleteAnalysis(input.id, ctx.user.id);
         return { success: true };
+      }),
+
+    generateEmail: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const record = await getAnalysisById(input.id, ctx.user.id);
+        if (!record) {
+          throw new Error("Análise não encontrada");
+        }
+
+        const pontos = (record.pontosAtencao as PontoAtencao[]) || [];
+        const clausulasFaltantes = (record.clausulasFaltantes as string[]) || [];
+        const tipoDocumento = record.tipoDocumento || "Contrato";
+
+        const emailText = await generateNegotiationEmail(
+          tipoDocumento,
+          pontos,
+          clausulasFaltantes
+        );
+
+        return { emailText };
       }),
 
     exportPdf: protectedProcedure

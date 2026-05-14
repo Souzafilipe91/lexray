@@ -122,6 +122,69 @@ export async function analyzeContract(
   return parsed;
 }
 
+export async function generateNegotiationEmail(
+  tipoDocumento: string,
+  pontos: AnalysisResult["pontos_atencao"],
+  clausulasFaltantes: string[]
+): Promise<string> {
+  const riscosAltos = pontos
+    .filter((p) => p.nivel_risco === "ALTO")
+    .map(
+      (p) =>
+        `- [${p.categoria_dinamica}] ${p.explicacao_risco} (Sugestão: ${p.sugestao_mercado})`
+    )
+    .join("\n");
+
+  const riscosMedios = pontos
+    .filter((p) => p.nivel_risco === "MEDIO")
+    .map(
+      (p) =>
+        `- [${p.categoria_dinamica}] ${p.explicacao_risco} (Sugestão: ${p.sugestao_mercado})`
+    )
+    .join("\n");
+
+  const faltantes = clausulasFaltantes.map((c) => `- ${c}`).join("\n");
+
+  const emailPrompt = `Baseado na análise jurídica abaixo de um ${tipoDocumento}, redija um e-mail formal, educado e profissional para a outra parte contratante, solicitando a alteração das cláusulas problemáticas.
+
+O e-mail deve:
+1. Ser cordial e manter o tom de negociação (não confrontacional)
+2. Citar especificamente cada ponto de risco encontrado
+3. Sugerir as alterações recomendadas pelo mercado
+4. Mencionar as cláusulas faltantes que devem ser incluídas
+5. Estar em português formal do Brasil
+6. Ter uma estrutura clara: saudação, contexto, pontos a negociar, encerramento
+
+RISCOS DE ALTO NÍVEL:
+${riscosAltos || "Nenhum risco alto identificado."}
+
+RISCOS DE MÉDIO NÍVEL:
+${riscosMedios || "Nenhum risco médio identificado."}
+
+CLÁUSULAS FALTANTES:
+${faltantes || "Nenhuma cláusula faltante identificada."}
+
+Retorne APENAS o texto do e-mail, sem comentários adicionais.`;
+
+  const response = await invokeLLM({
+    messages: [
+      {
+        role: "system",
+        content:
+          "Você é um advogado corporativo sênior especializado em negociação de contratos no Direito Brasileiro. Sua tarefa é redigir e-mails de negociação profissionais e eficazes.",
+      },
+      { role: "user", content: emailPrompt },
+    ],
+  });
+
+  const content = response.choices[0]?.message?.content;
+  if (!content || typeof content !== "string") {
+    throw new Error("LLM returned empty response for negotiation email");
+  }
+
+  return content;
+}
+
 export function computeOverallRisk(
   pontos: AnalysisResult["pontos_atencao"]
 ): string {

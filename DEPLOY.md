@@ -1,4 +1,4 @@
-# LexRay v1.1 — Documentação de Arquitetura e Deploy
+# LexRay v1.2 — Documentação de Arquitetura e Deploy
 
 > **LexRay** é uma plataforma SaaS de auditoria inteligente de contratos jurídicos, focada em pequenas empresas brasileiras. O sistema utiliza IA para analisar qualquer tipo de contrato (Prestação de Serviços, Acordos Judiciais, NDAs, Contratos de Locação, etc.), identificando automaticamente o tipo de documento e definindo as categorias de risco mais relevantes para cada caso.
 
@@ -18,6 +18,7 @@ A comunicação entre frontend e backend acontece via **tRPC**, um framework de 
 | **Autenticação** | Manus OAuth (session cookies + JWT) | Login, sessões, controle de acesso |
 | **IA / LLM** | Manus Forge API (invokeLLM) | Análise jurídica dos contratos |
 | **Geração de PDF** | Puppeteer (headless Chrome) | Exportação de relatórios em PDF dark mode |
+| **Contraproposta** | Manus Forge API (invokeLLM) | Geração de e-mail de negociação |
 | **Extração de Texto** | pdf-parse v2 | Extração de texto de arquivos PDF |
 
 ---
@@ -45,7 +46,7 @@ lexray/
 │   │   ├── env.ts             # Mapeamento de variáveis de ambiente
 │   │   ├── oauth.ts           # Callback OAuth (/api/oauth/callback)
 │   │   └── context.ts         # Contexto tRPC (autenticação por request)
-│   ├── routers.ts             # Procedures tRPC (analyze, list, exportPdf)
+│   ├── routers.ts             # Procedures tRPC (analyze, list, exportPdf, generateEmail)
 │   ├── db.ts                  # Query helpers (Drizzle ORM)
 │   ├── llm-analysis.ts        # System Prompt + chamada LLM estruturada
 │   ├── pdf-extract.ts         # Extração de texto de PDF
@@ -78,6 +79,10 @@ O fluxo de auditoria de um contrato segue estas etapas, da perspectiva do usuár
 **6. Dashboard de Risco.** O frontend renderiza o resultado com codificação de cores tipo semáforo: vermelho para ALTO risco, amarelo para MEDIO, verde para BAIXO. O tipo de documento identificado pela IA é exibido como subtítulo. Os cards são agrupados dinamicamente pelas categorias que a IA definiu para aquele tipo de contrato (ex: "Reajuste de Aluguel" e "Multa Rescisória" para contratos de locação), com seções expansíveis mostrando a cláusula original e a sugestão de mercado.
 
 **7. Exportação PDF.** O botão "Exportar PDF" no Dashboard aciona `trpc.analysis.exportPdf`, que renderiza um template HTML dark mode com os dados da análise e converte para PDF via Puppeteer (headless Chrome). O PDF é retornado como Base64 e baixado automaticamente pelo navegador.
+
+**8. Gerador de Contraproposta.** O botão "Gerar E-mail de Negociação" no Dashboard aciona `trpc.analysis.generateEmail`, que faz uma segunda chamada ao LLM com um prompt de advogado corporativo sênior. O LLM recebe os riscos identificados e as cláusulas faltantes, e redige um e-mail formal e educado solicitando a alteração das cláusulas problemáticas. O texto é exibido em um modal com botão "Copiar para Área de Transferência".
+
+**9. UX de Carregamento.** Durante a análise, a interface exibe mensagens dinâmicas que rotacionam a cada 4 segundos ("Extraindo texto...", "Identificando tipo de contrato...", "Avaliando riscos contratuais...", etc.), acompanhadas de uma barra de progresso e indicadores visuais de etapa.
 
 ---
 
@@ -203,12 +208,12 @@ O LexRay está configurado para deploy direto na plataforma Manus, que fornece h
 
 ## Testes
 
-O projeto possui 28 testes automatizados cobrindo:
+O projeto possui 31 testes automatizados cobrindo:
 
 | Suite | Testes | Cobertura |
 |-------|--------|-----------|
 | `analysis.test.ts` | 8 | System Prompt, JSON Schema, computeOverallRisk |
-| `routers.test.ts` | 12 | Todas as procedures tRPC (analyze, list, getById, delete, exportPdf) |
+| `routers.test.ts` | 15 | Todas as procedures tRPC (analyze, list, getById, delete, exportPdf, generateEmail) |
 | `pdf-report.test.ts` | 7 | Template HTML, escape XSS, dark mode, disclaimer OAB |
 | `auth.logout.test.ts` | 1 | Limpeza de cookie de sessão |
 
@@ -223,9 +228,10 @@ Funcionalidades planejadas para evolução do produto:
 1. **Comparativo entre contratos** — Upload de duas versões para diff visual de riscos.
 2. **Planos e monetização** — Integração Stripe com plano gratuito (3 análises/mês) e premium.
 3. ~~Suporte a mais tipos de contrato~~ — **Implementado na v1.1** com categorias dinâmicas.
-4. **OCR para PDFs escaneados** — Integração com serviço de OCR para contratos digitalizados como imagem.
-5. **Notificações por email** — Alerta quando uma análise é concluída (útil para contratos longos).
+4. ~~Gerador de Contraproposta~~ — **Implementado na v1.2** com e-mail de negociação via LLM.
+5. **OCR para PDFs escaneados** — Integração com serviço de OCR para contratos digitalizados como imagem.
+6. **Score numérico de risco** — Nota de 0 a 100 calculada pela severidade dos pontos de atenção.
 
 ---
 
-*Documentação atualizada em Maio de 2026. LexRay v1.1 — Categorias Dinâmicas.*
+*Documentação atualizada em Maio de 2026. LexRay v1.2 — Categorias Dinâmicas + Gerador de Contraproposta.*

@@ -74,3 +74,13 @@
 - [x] Add tipo_documento subtitle below file name on Dashboard
 - [x] Update PDF report template for dynamic categories
 - [x] Update all vitest tests for new structure
+
+## Polimento Final (v1.2)
+- [x] Create tRPC procedure for generating negotiation email (Gerador de Contraproposta)
+- [x] Add "Gerar E-mail de Negociação" button on Dashboard
+- [x] Create modal to display generated email with "Copiar para Área de Transferência" button
+- [x] Replace generic loading spinner with dynamic rotating messages during upload/analysis
+- [x] Verify prompt dinâmico is correctly returning tipo_documento and categoria_dinamica
+- [x] Verify persistência is saving all analysis data correctly with userId
+- [x] Verify History page pulls data from DB and allows viewing past analyses
+- [x] Update vitest tests for new contraproposta feature
