@@ -10,14 +10,11 @@ import {
   ArrowLeft,
   FileText,
   Loader2,
-  Scale,
-  Lock,
-  Gavel,
-  MapPin,
   ChevronDown,
   ChevronUp,
   AlertCircle,
   Download,
+  Tag,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useParams, useLocation } from "wouter";
@@ -51,13 +48,6 @@ const riskConfig: Record<
   },
 };
 
-const categoryIcons: Record<string, typeof Scale> = {
-  "Rescisão": Gavel,
-  "Propriedade Intelectual": Lock,
-  "Responsabilidade Civil": Shield,
-  "Foro": MapPin,
-};
-
 function RiskBadge({ level }: { level: RiskLevel }) {
   const config = riskConfig[level] || riskConfig.BAIXO;
   const Icon = config.icon;
@@ -81,7 +71,7 @@ function PontoCard({ ponto }: { ponto: PontoAtencao }) {
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded">
-              {ponto.categoria}
+              {ponto.categoria_dinamica}
             </span>
             <RiskBadge level={ponto.nivel_risco} />
           </div>
@@ -172,20 +162,10 @@ export default function Dashboard() {
     return data.clausulasFaltantes as string[];
   }, [data]);
 
-  const REQUIRED_CATEGORIES = [
-    "Rescisão",
-    "Propriedade Intelectual",
-    "Responsabilidade Civil",
-    "Foro",
-  ];
-
   const groupedByCategory = useMemo(() => {
     const groups: Record<string, PontoAtencao[]> = {};
-    for (const cat of REQUIRED_CATEGORIES) {
-      groups[cat] = [];
-    }
     for (const p of pontosAtencao) {
-      const cat = p.categoria || "Outros";
+      const cat = p.categoria_dinamica || "Outros";
       if (!groups[cat]) groups[cat] = [];
       groups[cat].push(p);
     }
@@ -230,7 +210,7 @@ export default function Dashboard() {
   }
 
   const overallRisk = (data.riskScore as RiskLevel) || "BAIXO";
-  const overallConfig = riskConfig[overallRisk];
+  const tipoDocumento = (data as any).tipoDocumento as string | null;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -248,7 +228,7 @@ export default function Dashboard() {
           </Button>
         </div>
 
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight mb-1">
               Dashboard de Risco
@@ -260,6 +240,15 @@ export default function Dashboard() {
           </div>
           <RiskBadge level={overallRisk} />
         </div>
+
+        {tipoDocumento && (
+          <div className="flex items-center gap-2 mb-8 px-3 py-2 rounded-lg bg-primary/5 border border-primary/10 w-fit">
+            <Tag className="h-4 w-4 text-primary" />
+            <span className="text-sm text-primary font-medium">
+              Tipo identificado: {tipoDocumento}
+            </span>
+          </div>
+        )}
 
         <div className="grid grid-cols-3 gap-4 mb-8">
           <Card className="border-red-500/20">
@@ -305,34 +294,22 @@ export default function Dashboard() {
         )}
 
         <div className="space-y-8 mb-8">
-          {Object.entries(groupedByCategory).map(([category, pontos]) => {
-            const CategoryIcon = categoryIcons[category] || Shield;
-            return (
-              <div key={category}>
-                <div className="flex items-center gap-2 mb-4">
-                  <CategoryIcon className="h-5 w-5 text-primary" />
-                  <h2 className="text-lg font-semibold">{category}</h2>
-                  <Badge variant="secondary" className="ml-auto">
-                    {pontos.length} {pontos.length === 1 ? "item" : "itens"}
-                  </Badge>
-                </div>
-                <div className="space-y-3">
-                  {pontos.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-border/50 p-4 text-center">
-                      <CheckCircle className="h-5 w-5 text-emerald-400 mx-auto mb-2" />
-                      <p className="text-sm text-muted-foreground">
-                        Nenhum ponto de atenção identificado nesta categoria.
-                      </p>
-                    </div>
-                  ) : (
-                    pontos.map((ponto, idx) => (
-                      <PontoCard key={`${category}-${idx}`} ponto={ponto} />
-                    ))
-                  )}
-                </div>
+          {Object.entries(groupedByCategory).map(([category, pontos]) => (
+            <div key={category}>
+              <div className="flex items-center gap-2 mb-4">
+                <Shield className="h-5 w-5 text-primary" />
+                <h2 className="text-lg font-semibold">{category}</h2>
+                <Badge variant="secondary" className="ml-auto">
+                  {pontos.length} {pontos.length === 1 ? "item" : "itens"}
+                </Badge>
               </div>
-            );
-          })}
+              <div className="space-y-3">
+                {pontos.map((ponto, idx) => (
+                  <PontoCard key={`${category}-${idx}`} ponto={ponto} />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
 
         {clausulasFaltantes.length > 0 && (

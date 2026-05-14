@@ -13,7 +13,7 @@ function renderPontoItem(ponto: PontoAtencao): string {
   return `
     <div class="item">
       <span class="risk-badge risk-${escapeHtml(ponto.nivel_risco)}">${escapeHtml(ponto.nivel_risco)} Risco</span>
-      <div class="label">Categoria: ${escapeHtml(ponto.categoria)}</div>
+      <div class="label">Categoria: ${escapeHtml(ponto.categoria_dinamica)}</div>
       <div class="content">${escapeHtml(ponto.explicacao_risco)}</div>
       <div class="original-text">"${escapeHtml(ponto.clausula_original)}"</div>
       <div class="content" style="color: #10b981; margin-top: 5px;"><b>Sugestão:</b> ${escapeHtml(ponto.sugestao_mercado)}</div>
@@ -21,6 +21,7 @@ function renderPontoItem(ponto: PontoAtencao): string {
 }
 
 export function renderReportHtml(
+  tipoDocumento: string,
   resumoGeral: string,
   pontosAtencao: PontoAtencao[],
   clausulasFaltantes: string[]
@@ -40,6 +41,7 @@ export function renderReportHtml(
         .header { border-bottom: 2px solid #3b82f6; padding-bottom: 10px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center; }
         .logo { font-size: 24pt; font-weight: bold; color: #3b82f6; }
         .report-title { font-size: 18pt; text-align: right; color: #94a3b8; }
+        .doc-type { font-size: 11pt; color: #60a5fa; margin-bottom: 20px; padding: 8px 12px; background-color: #1e293b; border-radius: 6px; border-left: 3px solid #3b82f6; }
         .section { margin-bottom: 25px; padding: 15px; background-color: #1e293b; border-radius: 8px; }
         h2 { color: #3b82f6; font-size: 14pt; margin-top: 0; border-left: 4px solid #3b82f6; padding-left: 10px; }
         .summary-box { font-size: 11pt; color: #cbd5e1; }
@@ -60,6 +62,8 @@ export function renderReportHtml(
         <div class="logo">LexRay</div>
         <div class="report-title">Relatório de Auditoria de Risco</div>
     </div>
+
+    <div class="doc-type">Tipo de Documento: ${escapeHtml(tipoDocumento)}</div>
 
     <div class="section">
         <h2>Resumo Geral da Análise</h2>

@@ -141,6 +141,11 @@ export default function History() {
                         <p className="font-medium truncate">
                           {analysis.fileName}
                         </p>
+                        {(analysis as any).tipoDocumento && (
+                          <p className="text-xs text-primary/80 truncate">
+                            {(analysis as any).tipoDocumento}
+                          </p>
+                        )}
                         <p className="text-xs text-muted-foreground">
                           {new Date(analysis.createdAt).toLocaleDateString(
                             "pt-BR",

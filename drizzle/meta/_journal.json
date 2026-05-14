@@ -15,6 +15,13 @@
       "when": 1778517393376,
       "tag": "0001_overjoyed_sue_storm",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1778783536137,
+      "tag": "0002_yummy_wildside",
+      "breakpoints": true
     }
   ]
 }

@@ -1,17 +1,26 @@
 import { invokeLLM } from "./_core/llm";
 import type { AnalysisResult } from "../shared/analysis";
 
-const SYSTEM_PROMPT = `Você é um auditor jurídico sênior especializado em contratos de prestação de serviços (Direito Brasileiro). Analise o texto do contrato fornecido e identifique riscos para o contratante.
+const SYSTEM_PROMPT = `Você é um auditor jurídico sênior do Direito Brasileiro.
+
+Passo 1: Identifique qual é o TIPO de documento fornecido (ex: Prestação de Serviços, Acordo Judicial, NDA, Contrato de Locação, Contrato de Trabalho, Contrato Social, etc.).
+
+Passo 2: Defina quais são as 3 ou 4 categorias de risco mais críticas para ESTE tipo específico de documento. Exemplos:
+- Em Acordos Judiciais, busque por "Multas por Atraso", "Garantias", "Prazos de Cumprimento", "Renúncia de Direitos".
+- Em NDAs, busque por "Prazo de Sigilo", "Multa por Descumprimento", "Definição de Informação Confidencial".
+- Em Contratos de Locação, busque por "Reajuste de Aluguel", "Multa Rescisória", "Garantias Locatícias", "Benfeitorias".
+- Em Prestação de Serviços, busque por "Rescisão", "Propriedade Intelectual", "Responsabilidade Civil", "Foro".
+
+Passo 3: Analise o documento focando nessas categorias criadas por você.
 
 REGRAS OBRIGATÓRIAS:
 1. NÃO ALUCINE. Baseie-se exclusivamente no texto fornecido.
-2. Analise obrigatoriamente os 4 pilares: Rescisão, Propriedade Intelectual, Responsabilidade Civil e Foro.
-3. Se um pilar não estiver presente no contrato, inclua-o em "clausulas_faltantes".
-4. Os níveis de risco devem ser exatamente: "ALTO", "MEDIO" ou "BAIXO".
-5. A saída deve ser EXCLUSIVAMENTE um JSON válido com a estrutura especificada.
-6. Cite o texto exato da cláusula em "clausula_original".
-7. Em "sugestao_mercado", forneça uma redação alternativa que proteja melhor o contratante.
-8. O "resumo_geral" deve ter no máximo 3 parágrafos e ser objetivo.`;
+2. Os níveis de risco devem ser exatamente: "ALTO", "MEDIO" ou "BAIXO".
+3. A saída deve ser EXCLUSIVAMENTE um JSON válido com a estrutura especificada.
+4. Cite o texto exato da cláusula em "clausula_original".
+5. Em "sugestao_mercado", forneça uma redação alternativa que proteja melhor o contratante.
+6. O "resumo_geral" deve ter no máximo 3 parágrafos e ser objetivo.
+7. Se uma categoria importante estiver ausente no contrato, inclua-a em "clausulas_faltantes".`;
 
 const ANALYSIS_SCHEMA = {
   name: "contract_analysis",
@@ -19,6 +28,11 @@ const ANALYSIS_SCHEMA = {
   schema: {
     type: "object",
     properties: {
+      tipo_documento: {
+        type: "string",
+        description:
+          "Tipo de documento identificado (ex: Prestação de Serviços, Acordo Judicial, NDA, Contrato de Locação)",
+      },
       resumo_geral: {
         type: "string",
         description: "Resumo geral da análise do contrato em até 3 parágrafos",
@@ -29,10 +43,10 @@ const ANALYSIS_SCHEMA = {
         items: {
           type: "object",
           properties: {
-            categoria: {
+            categoria_dinamica: {
               type: "string",
               description:
-                "Categoria do ponto de atenção (ex: Rescisão, Propriedade Intelectual, Responsabilidade Civil, Foro)",
+                "Nome da categoria de risco definida pelo auditor para este tipo de documento",
             },
             nivel_risco: {
               type: "string",
@@ -54,7 +68,7 @@ const ANALYSIS_SCHEMA = {
             },
           },
           required: [
-            "categoria",
+            "categoria_dinamica",
             "nivel_risco",
             "clausula_original",
             "explicacao_risco",
@@ -72,7 +86,12 @@ const ANALYSIS_SCHEMA = {
         },
       },
     },
-    required: ["resumo_geral", "pontos_atencao", "clausulas_faltantes"],
+    required: [
+      "tipo_documento",
+      "resumo_geral",
+      "pontos_atencao",
+      "clausulas_faltantes",
+    ],
     additionalProperties: false,
   },
 };

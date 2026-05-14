@@ -1,6 +1,6 @@
-# LexRay v1.0 — Documentação de Arquitetura e Deploy
+# LexRay v1.1 — Documentação de Arquitetura e Deploy
 
-> **LexRay** é uma plataforma SaaS de auditoria inteligente de contratos jurídicos, focada em pequenas empresas brasileiras. O sistema utiliza IA para analisar contratos de prestação de serviços e identificar riscos em quatro pilares: Rescisão, Propriedade Intelectual, Responsabilidade Civil e Foro.
+> **LexRay** é uma plataforma SaaS de auditoria inteligente de contratos jurídicos, focada em pequenas empresas brasileiras. O sistema utiliza IA para analisar qualquer tipo de contrato (Prestação de Serviços, Acordos Judiciais, NDAs, Contratos de Locação, etc.), identificando automaticamente o tipo de documento e definindo as categorias de risco mais relevantes para cada caso.
 
 ---
 
@@ -75,7 +75,7 @@ O fluxo de auditoria de um contrato segue estas etapas, da perspectiva do usuár
 
 **5. Persistência.** O resultado da análise é salvo na tabela `analyses` vinculado ao `userId` do usuário autenticado. Cada registro contém o resumo, os pontos de atenção (JSON), as cláusulas faltantes (JSON) e o score de risco geral calculado.
 
-**6. Dashboard de Risco.** O frontend renderiza o resultado com codificação de cores tipo semáforo: vermelho para ALTO risco, amarelo para MEDIO, verde para BAIXO. Os cards são organizados por categoria (Rescisão, PI, Responsabilidade Civil, Foro), com seções expansíveis mostrando a cláusula original e a sugestão de mercado.
+**6. Dashboard de Risco.** O frontend renderiza o resultado com codificação de cores tipo semáforo: vermelho para ALTO risco, amarelo para MEDIO, verde para BAIXO. O tipo de documento identificado pela IA é exibido como subtítulo. Os cards são agrupados dinamicamente pelas categorias que a IA definiu para aquele tipo de contrato (ex: "Reajuste de Aluguel" e "Multa Rescisória" para contratos de locação), com seções expansíveis mostrando a cláusula original e a sugestão de mercado.
 
 **7. Exportação PDF.** O botão "Exportar PDF" no Dashboard aciona `trpc.analysis.exportPdf`, que renderiza um template HTML dark mode com os dados da análise e converte para PDF via Puppeteer (headless Chrome). O PDF é retornado como Base64 e baixado automaticamente pelo navegador.
 
@@ -106,6 +106,7 @@ O banco de dados utiliza TiDB (compatível com MySQL) acessado via Drizzle ORM. 
 | `id` | INT (PK, auto-increment) | Identificador da análise |
 | `userId` | INT (FK → users.id) | Proprietário da análise (isolamento multi-tenant) |
 | `fileName` | VARCHAR(512) | Nome do arquivo PDF original |
+| `tipoDocumento` | VARCHAR(256) | Tipo de documento identificado pela IA |
 | `resumoGeral` | TEXT | Resumo geral da análise |
 | `pontosAtencao` | JSON | Array de pontos de atenção estruturados |
 | `clausulasFaltantes` | JSON | Array de cláusulas ausentes |
@@ -120,9 +121,9 @@ O campo `userId` garante o **isolamento multi-tenant**: cada query de leitura, a
 
 A análise jurídica é feita pelo módulo `server/llm-analysis.ts`, que utiliza o helper `invokeLLM` da plataforma Manus. As credenciais são injetadas automaticamente via `BUILT_IN_FORGE_API_URL` e `BUILT_IN_FORGE_API_KEY` — não há necessidade de configurar chaves de API manualmente.
 
-O System Prompt instrui o LLM a atuar como um "auditor jurídico sênior especializado em contratos de prestação de serviços (Direito Brasileiro)" com regras rigorosas: não alucinar, basear-se exclusivamente no texto fornecido, analisar os 4 pilares obrigatórios, e retornar exclusivamente JSON válido.
+O System Prompt instrui o LLM a atuar como um "auditor jurídico sênior do Direito Brasileiro" seguindo um processo de 3 passos: (1) identificar o tipo de documento, (2) definir as 3-4 categorias de risco mais críticas para aquele tipo específico, e (3) analisar o documento focando nessas categorias dinâmicas. Isso permite que o sistema analise qualquer tipo de contrato sem ficar restrito a categorias fixas.
 
-A resposta é forçada via `response_format: { type: "json_schema" }` com um schema que define exatamente os campos, tipos e enums permitidos (incluindo `"ALTO" | "MEDIO" | "BAIXO"` para `nivel_risco`). Isso elimina a possibilidade de respostas mal formatadas.
+A resposta é forçada via `response_format: { type: "json_schema" }` com um schema que inclui `tipo_documento`, `categoria_dinamica` em cada ponto de atenção, e os enums `"ALTO" | "MEDIO" | "BAIXO"` para `nivel_risco`. Isso elimina a possibilidade de respostas mal formatadas.
 
 ---
 
@@ -221,10 +222,10 @@ Funcionalidades planejadas para evolução do produto:
 
 1. **Comparativo entre contratos** — Upload de duas versões para diff visual de riscos.
 2. **Planos e monetização** — Integração Stripe com plano gratuito (3 análises/mês) e premium.
-3. **Suporte a mais tipos de contrato** — Expansão do System Prompt para contratos de locação, trabalho e sociedade.
+3. ~~Suporte a mais tipos de contrato~~ — **Implementado na v1.1** com categorias dinâmicas.
 4. **OCR para PDFs escaneados** — Integração com serviço de OCR para contratos digitalizados como imagem.
 5. **Notificações por email** — Alerta quando uma análise é concluída (útil para contratos longos).
 
 ---
 
-*Documentação gerada em Maio de 2026. LexRay v1.0.*
+*Documentação atualizada em Maio de 2026. LexRay v1.1 — Categorias Dinâmicas.*

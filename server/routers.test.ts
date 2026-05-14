@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
@@ -8,17 +8,18 @@ vi.mock("./pdf-extract", () => ({
 
 vi.mock("./llm-analysis", () => ({
   analyzeContract: vi.fn().mockResolvedValue({
+    tipo_documento: "Contrato de Locação Residencial",
     resumo_geral: "Contrato com riscos moderados.",
     pontos_atencao: [
       {
-        categoria: "Rescisão",
+        categoria_dinamica: "Reajuste de Aluguel",
         nivel_risco: "ALTO",
         clausula_original: "Cláusula 5.1",
-        explicacao_risco: "Permite rescisão unilateral.",
-        sugestao_mercado: "Incluir aviso prévio de 30 dias.",
+        explicacao_risco: "Índice de reajuste não especificado.",
+        sugestao_mercado: "Definir IGPM ou IPCA como índice.",
       },
     ],
-    clausulas_faltantes: ["Cláusula de confidencialidade"],
+    clausulas_faltantes: ["Cláusula de vistoria do imóvel"],
   }),
   computeOverallRisk: vi.fn().mockReturnValue("ALTO"),
 }));
@@ -26,18 +27,19 @@ vi.mock("./llm-analysis", () => ({
 const mockAnalysis = {
   id: 1,
   userId: 1,
-  fileName: "contrato.pdf",
+  fileName: "contrato-locacao.pdf",
+  tipoDocumento: "Contrato de Locação Residencial",
   resumoGeral: "Contrato com riscos moderados.",
   pontosAtencao: [
     {
-      categoria: "Rescisão",
+      categoria_dinamica: "Reajuste de Aluguel",
       nivel_risco: "ALTO",
       clausula_original: "Cláusula 5.1",
-      explicacao_risco: "Permite rescisão unilateral.",
-      sugestao_mercado: "Incluir aviso prévio de 30 dias.",
+      explicacao_risco: "Índice de reajuste não especificado.",
+      sugestao_mercado: "Definir IGPM ou IPCA como índice.",
     },
   ],
-  clausulasFaltantes: ["Cláusula de confidencialidade"],
+  clausulasFaltantes: ["Cláusula de vistoria do imóvel"],
   riskScore: "ALTO",
   createdAt: new Date(),
 };
@@ -50,13 +52,14 @@ vi.mock("./pdf-report", () => ({
 vi.mock("./db", () => ({
   createAnalysis: vi.fn().mockResolvedValue({
     id: 1,
-    fileName: "contrato.pdf",
+    fileName: "contrato-locacao.pdf",
     createdAt: new Date(),
   }),
   getAnalysesByUser: vi.fn().mockResolvedValue([
     {
       id: 1,
-      fileName: "contrato.pdf",
+      fileName: "contrato-locacao.pdf",
+      tipoDocumento: "Contrato de Locação Residencial",
       riskScore: "ALTO",
       createdAt: new Date(),
     },
@@ -110,25 +113,26 @@ function createUnauthContext(): TrpcContext {
   };
 }
 
-describe("analysis.analyze", () => {
-  it("analyzes a PDF and returns structured result", async () => {
+describe("analysis.analyze (dynamic categories)", () => {
+  it("analyzes a PDF and returns structured result with tipo_documento", async () => {
     const ctx = createAuthContext();
     const caller = appRouter.createCaller(ctx);
 
     const fakeBase64 = Buffer.from("fake pdf content").toString("base64");
     const result = await caller.analysis.analyze({
       fileBase64: fakeBase64,
-      fileName: "contrato.pdf",
+      fileName: "contrato-locacao.pdf",
     });
 
     expect(result).toBeDefined();
     expect(result.id).toBe(1);
-    expect(result.fileName).toBe("contrato.pdf");
+    expect(result.fileName).toBe("contrato-locacao.pdf");
+    expect(result.tipoDocumento).toBe("Contrato de Locação Residencial");
     expect(result.riskScore).toBe("ALTO");
     expect(result.resumoGeral).toBe("Contrato com riscos moderados.");
     expect(result.pontosAtencao).toHaveLength(1);
-    expect(result.pontosAtencao[0].categoria).toBe("Rescisão");
-    expect(result.clausulasFaltantes).toContain("Cláusula de confidencialidade");
+    expect(result.pontosAtencao[0].categoria_dinamica).toBe("Reajuste de Aluguel");
+    expect(result.clausulasFaltantes).toContain("Cláusula de vistoria do imóvel");
   });
 
   it("rejects unauthenticated users", async () => {
@@ -144,8 +148,8 @@ describe("analysis.analyze", () => {
   });
 });
 
-describe("analysis.list", () => {
-  it("returns list of analyses for authenticated user", async () => {
+describe("analysis.list (with tipoDocumento)", () => {
+  it("returns list of analyses with tipoDocumento for authenticated user", async () => {
     const ctx = createAuthContext();
     const caller = appRouter.createCaller(ctx);
 
@@ -153,7 +157,8 @@ describe("analysis.list", () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe(1);
-    expect(result[0].fileName).toBe("contrato.pdf");
+    expect(result[0].fileName).toBe("contrato-locacao.pdf");
+    expect(result[0].tipoDocumento).toBe("Contrato de Locação Residencial");
     expect(result[0].riskScore).toBe("ALTO");
   });
 
@@ -165,8 +170,8 @@ describe("analysis.list", () => {
   });
 });
 
-describe("analysis.getById", () => {
-  it("returns analysis detail for valid id", async () => {
+describe("analysis.getById (dynamic categories)", () => {
+  it("returns analysis detail with dynamic categories", async () => {
     const ctx = createAuthContext();
     const caller = appRouter.createCaller(ctx);
 
@@ -174,8 +179,10 @@ describe("analysis.getById", () => {
 
     expect(result).toBeDefined();
     expect(result.id).toBe(1);
+    expect(result.tipoDocumento).toBe("Contrato de Locação Residencial");
     expect(result.resumoGeral).toBe("Contrato com riscos moderados.");
     expect(result.pontosAtencao).toHaveLength(1);
+    expect((result.pontosAtencao as any)[0].categoria_dinamica).toBe("Reajuste de Aluguel");
   });
 
   it("throws error for non-existent analysis", async () => {
@@ -213,7 +220,7 @@ describe("analysis.delete", () => {
   });
 });
 
-describe("analysis.exportPdf", () => {
+describe("analysis.exportPdf (with tipoDocumento)", () => {
   it("generates PDF and returns base64 for valid analysis", async () => {
     const ctx = createAuthContext();
     const caller = appRouter.createCaller(ctx);
@@ -232,7 +239,7 @@ describe("analysis.exportPdf", () => {
     const caller = appRouter.createCaller(ctx);
 
     await expect(caller.analysis.exportPdf({ id: 999 })).rejects.toThrow(
-      "An\u00e1lise n\u00e3o encontrada"
+      "Análise não encontrada"
     );
   });
 

@@ -1,7 +1,7 @@
 export type RiskLevel = "ALTO" | "MEDIO" | "BAIXO";
 
 export interface PontoAtencao {
-  categoria: string;
+  categoria_dinamica: string;
   nivel_risco: RiskLevel;
   clausula_original: string;
   explicacao_risco: string;
@@ -9,6 +9,7 @@ export interface PontoAtencao {
 }
 
 export interface AnalysisResult {
+  tipo_documento: string;
   resumo_geral: string;
   pontos_atencao: PontoAtencao[];
   clausulas_faltantes: string[];
@@ -17,6 +18,7 @@ export interface AnalysisResult {
 export interface AnalysisRecord {
   id: number;
   fileName: string;
+  tipoDocumento: string | null;
   resumoGeral: string | null;
   pontosAtencao: PontoAtencao[] | null;
   clausulasFaltantes: string[] | null;

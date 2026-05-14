@@ -19,6 +19,7 @@ export const analyses = mysqlTable("analyses", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
   fileName: varchar("fileName", { length: 512 }).notNull(),
+  tipoDocumento: varchar("tipoDocumento", { length: 256 }),
   resumoGeral: text("resumoGeral"),
   pontosAtencao: json("pontosAtencao"),
   clausulasFaltantes: json("clausulasFaltantes"),

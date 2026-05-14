@@ -46,6 +46,7 @@ export const appRouter = router({
         const saved = await createAnalysis({
           userId: ctx.user.id,
           fileName: input.fileName,
+          tipoDocumento: result.tipo_documento,
           resumoGeral: result.resumo_geral,
           pontosAtencao: result.pontos_atencao,
           clausulasFaltantes: result.clausulas_faltantes,
@@ -55,6 +56,7 @@ export const appRouter = router({
         return {
           id: saved.id,
           fileName: saved.fileName,
+          tipoDocumento: result.tipo_documento,
           resumoGeral: result.resumo_geral,
           pontosAtencao: result.pontos_atencao,
           clausulasFaltantes: result.clausulas_faltantes,
@@ -93,6 +95,7 @@ export const appRouter = router({
         }
 
         const html = renderReportHtml(
+          record.tipoDocumento || "Contrato",
           record.resumoGeral || "",
           (record.pontosAtencao as PontoAtencao[]) || [],
           (record.clausulasFaltantes as string[]) || []

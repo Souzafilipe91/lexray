@@ -61,3 +61,16 @@
 - [x] Create DEPLOY.md with full architecture documentation
 - [x] Export code to GitHub repository
 - [x] Create final checkpoint for Publish
+
+## Dynamic Categories Refactor
+- [x] Update shared/analysis.ts types: add tipo_documento, rename categoria to categoria_dinamica
+- [x] Update drizzle schema: add tipoDocumento column to analyses table
+- [x] Apply database migration for new column
+- [x] Refactor System Prompt in llm-analysis.ts for dynamic categories
+- [x] Update JSON Schema in llm-analysis.ts to match new structure
+- [x] Update routers.ts to handle tipo_documento field
+- [x] Update db.ts query helpers for new field
+- [x] Refactor Dashboard.tsx: remove fixed categories, use dynamic .map()
+- [x] Add tipo_documento subtitle below file name on Dashboard
+- [x] Update PDF report template for dynamic categories
+- [x] Update all vitest tests for new structure

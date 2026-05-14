@@ -119,6 +119,7 @@ export async function getAnalysesByUser(userId: number) {
     .select({
       id: analyses.id,
       fileName: analyses.fileName,
+      tipoDocumento: analyses.tipoDocumento,
       riskScore: analyses.riskScore,
       createdAt: analyses.createdAt,
     })
