@@ -89,3 +89,12 @@
 - [x] Fix PDF export error on Dashboard (Puppeteer not available in Cloud Run production)
 - [x] Replace Puppeteer with PDFKit (pure Node.js, no Chrome dependency)
 - [x] Update tests for new PDF generation approach
+
+## Anthropic SDK Integration (v1.4)
+- [x] Install @anthropic-ai/sdk
+- [x] Add ANTHROPIC_API_KEY secret via webdev_request_secrets
+- [x] Refactor llm-analysis.ts: replace invokeLLM with Anthropic SDK (analyzeContract)
+- [x] Refactor llm-analysis.ts: replace invokeLLM with Anthropic SDK (generateNegotiationEmail)
+- [x] Use JSON prefill technique for structured output in analyzeContract
+- [x] Update vitest tests to mock @anthropic-ai/sdk instead of invokeLLM
+- [x] Verify TypeScript compiles clean

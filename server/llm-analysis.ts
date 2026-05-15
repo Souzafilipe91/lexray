@@ -1,5 +1,15 @@
-import { invokeLLM } from "./_core/llm";
+import Anthropic from "@anthropic-ai/sdk";
+import { ENV } from "./_core/env";
 import type { AnalysisResult } from "../shared/analysis";
+
+function getClient(): Anthropic {
+  if (!ENV.anthropicApiKey) {
+    throw new Error("ANTHROPIC_API_KEY is not set");
+  }
+  return new Anthropic({ apiKey: ENV.anthropicApiKey });
+}
+
+const MODEL = "claude-sonnet-4-5-20250929";
 
 const SYSTEM_PROMPT = `Você é um auditor jurídico sênior do Direito Brasileiro.
 
@@ -16,109 +26,67 @@ Passo 3: Analise o documento focando nessas categorias criadas por você.
 REGRAS OBRIGATÓRIAS:
 1. NÃO ALUCINE. Baseie-se exclusivamente no texto fornecido.
 2. Os níveis de risco devem ser exatamente: "ALTO", "MEDIO" ou "BAIXO".
-3. A saída deve ser EXCLUSIVAMENTE um JSON válido com a estrutura especificada.
+3. A saída deve ser EXCLUSIVAMENTE um JSON válido com a estrutura especificada abaixo. Nenhum texto antes ou depois.
 4. Cite o texto exato da cláusula em "clausula_original".
 5. Em "sugestao_mercado", forneça uma redação alternativa que proteja melhor o contratante.
 6. O "resumo_geral" deve ter no máximo 3 parágrafos e ser objetivo.
-7. Se uma categoria importante estiver ausente no contrato, inclua-a em "clausulas_faltantes".`;
+7. Se uma categoria importante estiver ausente no contrato, inclua-a em "clausulas_faltantes".
 
-const ANALYSIS_SCHEMA = {
-  name: "contract_analysis",
-  strict: true,
-  schema: {
-    type: "object",
-    properties: {
-      tipo_documento: {
-        type: "string",
-        description:
-          "Tipo de documento identificado (ex: Prestação de Serviços, Acordo Judicial, NDA, Contrato de Locação)",
-      },
-      resumo_geral: {
-        type: "string",
-        description: "Resumo geral da análise do contrato em até 3 parágrafos",
-      },
-      pontos_atencao: {
-        type: "array",
-        description: "Lista de pontos de atenção identificados no contrato",
-        items: {
-          type: "object",
-          properties: {
-            categoria_dinamica: {
-              type: "string",
-              description:
-                "Nome da categoria de risco definida pelo auditor para este tipo de documento",
-            },
-            nivel_risco: {
-              type: "string",
-              enum: ["ALTO", "MEDIO", "BAIXO"],
-              description: "Nível de risco: ALTO, MEDIO ou BAIXO",
-            },
-            clausula_original: {
-              type: "string",
-              description: "Texto exato da cláusula no contrato",
-            },
-            explicacao_risco: {
-              type: "string",
-              description: "Explicação detalhada do risco identificado",
-            },
-            sugestao_mercado: {
-              type: "string",
-              description:
-                "Sugestão de redação alternativa que proteja melhor o contratante",
-            },
-          },
-          required: [
-            "categoria_dinamica",
-            "nivel_risco",
-            "clausula_original",
-            "explicacao_risco",
-            "sugestao_mercado",
-          ],
-          additionalProperties: false,
-        },
-      },
-      clausulas_faltantes: {
-        type: "array",
-        description:
-          "Lista de cláusulas importantes que estão ausentes no contrato",
-        items: {
-          type: "string",
-        },
-      },
-    },
-    required: [
-      "tipo_documento",
-      "resumo_geral",
-      "pontos_atencao",
-      "clausulas_faltantes",
-    ],
-    additionalProperties: false,
-  },
-};
+ESTRUTURA JSON OBRIGATÓRIA:
+{
+  "tipo_documento": "Nome do tipo de contrato identificado",
+  "resumo_geral": "Resumo do risco geral em até 3 parágrafos",
+  "pontos_atencao": [
+    {
+      "categoria_dinamica": "Nome da categoria de risco definida por você",
+      "nivel_risco": "ALTO",
+      "clausula_original": "Texto exato da cláusula no contrato",
+      "explicacao_risco": "Explicação detalhada do risco identificado",
+      "sugestao_mercado": "Sugestão de redação alternativa"
+    }
+  ],
+  "clausulas_faltantes": ["Cláusula importante ausente no contrato"]
+}`;
 
 export async function analyzeContract(
   contractText: string
 ): Promise<AnalysisResult> {
-  const response = await invokeLLM({
+  const client = getClient();
+
+  const response = await client.messages.create({
+    model: MODEL,
+    max_tokens: 4096,
+    system: SYSTEM_PROMPT,
     messages: [
-      { role: "system", content: SYSTEM_PROMPT },
       {
         role: "user",
         content: `Analise o seguinte contrato e retorne a análise estruturada em JSON:\n\n${contractText}`,
       },
+      {
+        role: "assistant",
+        content: "{",
+      },
     ],
-    response_format: {
-      type: "json_schema",
-      json_schema: ANALYSIS_SCHEMA,
-    },
   });
 
-  const content = response.choices[0]?.message?.content;
-  if (!content || typeof content !== "string") {
-    throw new Error("LLM returned empty or invalid response");
+  const firstBlock = response.content[0];
+  if (!firstBlock || firstBlock.type !== "text") {
+    throw new Error("Anthropic returned empty or non-text response");
   }
 
-  const parsed: AnalysisResult = JSON.parse(content);
+  const rawJson = "{" + firstBlock.text;
+
+  let parsed: AnalysisResult;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    const jsonMatch = rawJson.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      throw new Error("Could not extract valid JSON from Anthropic response");
+    }
+    parsed = JSON.parse(jsonMatch[0]);
+  }
+
   return parsed;
 }
 
@@ -127,6 +95,8 @@ export async function generateNegotiationEmail(
   pontos: AnalysisResult["pontos_atencao"],
   clausulasFaltantes: string[]
 ): Promise<string> {
+  const client = getClient();
+
   const riscosAltos = pontos
     .filter((p) => p.nivel_risco === "ALTO")
     .map(
@@ -166,23 +136,20 @@ ${faltantes || "Nenhuma cláusula faltante identificada."}
 
 Retorne APENAS o texto do e-mail, sem comentários adicionais.`;
 
-  const response = await invokeLLM({
-    messages: [
-      {
-        role: "system",
-        content:
-          "Você é um advogado corporativo sênior especializado em negociação de contratos no Direito Brasileiro. Sua tarefa é redigir e-mails de negociação profissionais e eficazes.",
-      },
-      { role: "user", content: emailPrompt },
-    ],
+  const response = await client.messages.create({
+    model: MODEL,
+    max_tokens: 2048,
+    system:
+      "Você é um advogado corporativo sênior especializado em negociação de contratos no Direito Brasileiro. Sua tarefa é redigir e-mails de negociação profissionais e eficazes.",
+    messages: [{ role: "user", content: emailPrompt }],
   });
 
-  const content = response.choices[0]?.message?.content;
-  if (!content || typeof content !== "string") {
-    throw new Error("LLM returned empty response for negotiation email");
+  const firstBlock = response.content[0];
+  if (!firstBlock || firstBlock.type !== "text") {
+    throw new Error("Anthropic returned empty response for negotiation email");
   }
 
-  return content;
+  return firstBlock.text;
 }
 
 export function computeOverallRisk(

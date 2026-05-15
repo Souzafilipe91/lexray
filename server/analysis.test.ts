@@ -1,6 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "vitest";
 import { computeOverallRisk } from "./llm-analysis";
 import type { PontoAtencao, AnalysisResult } from "../shared/analysis";
+
+vi.mock("@anthropic-ai/sdk", () => {
+  const mockCreate = vi.fn();
+  return {
+    default: vi.fn().mockImplementation(() => ({
+      messages: { create: mockCreate },
+    })),
+    __mockCreate: mockCreate,
+  };
+});
 
 describe("computeOverallRisk", () => {
   it("returns ALTO when at least one ALTO risk exists", () => {
@@ -58,6 +68,100 @@ describe("computeOverallRisk", () => {
 
   it("returns BAIXO for empty array", () => {
     expect(computeOverallRisk([])).toBe("BAIXO");
+  });
+});
+
+describe("analyzeContract (Anthropic SDK)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it("calls Anthropic messages.create with correct model and prefill", async () => {
+    const mockPayload: AnalysisResult = {
+      tipo_documento: "Contrato de Prestação de Serviços",
+      resumo_geral: "Contrato com riscos moderados.",
+      pontos_atencao: [
+        {
+          categoria_dinamica: "Rescisão",
+          nivel_risco: "ALTO",
+          clausula_original: "Cláusula 10",
+          explicacao_risco: "Rescisão sem aviso prévio.",
+          sugestao_mercado: "Incluir prazo de 30 dias.",
+        },
+      ],
+      clausulas_faltantes: ["Cláusula de confidencialidade"],
+    };
+
+    const jsonBody = JSON.stringify(mockPayload);
+    const prefillBody = jsonBody.slice(1);
+
+    const mockCreate = vi.fn().mockResolvedValue({
+      content: [{ type: "text", text: prefillBody }],
+    });
+
+    vi.doMock("@anthropic-ai/sdk", () => ({
+      default: vi.fn().mockImplementation(() => ({
+        messages: { create: mockCreate },
+      })),
+    }));
+
+    const { analyzeContract } = await import("./llm-analysis");
+    const result = await analyzeContract("Texto de contrato de teste.");
+
+    expect(mockCreate).toHaveBeenCalledOnce();
+    const callArgs = mockCreate.mock.calls[0][0];
+    expect(callArgs.model).toBe("claude-sonnet-4-5-20250929");
+    expect(callArgs.messages).toHaveLength(2);
+    expect(callArgs.messages[0].role).toBe("user");
+    expect(callArgs.messages[1].role).toBe("assistant");
+    expect(callArgs.messages[1].content).toBe("{");
+    expect(callArgs.system).toContain("auditor jurídico sênior");
+
+    expect(result.tipo_documento).toBe("Contrato de Prestação de Serviços");
+    expect(result.pontos_atencao).toHaveLength(1);
+    expect(result.pontos_atencao[0].nivel_risco).toBe("ALTO");
+  });
+});
+
+describe("generateNegotiationEmail (Anthropic SDK)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it("calls Anthropic with negotiation system prompt and returns email text", async () => {
+    const emailText =
+      "Prezado(a),\n\nVenho solicitar a revisão das cláusulas...\n\nAtenciosamente,";
+
+    const mockCreate = vi.fn().mockResolvedValue({
+      content: [{ type: "text", text: emailText }],
+    });
+
+    vi.doMock("@anthropic-ai/sdk", () => ({
+      default: vi.fn().mockImplementation(() => ({
+        messages: { create: mockCreate },
+      })),
+    }));
+
+    const { generateNegotiationEmail } = await import("./llm-analysis");
+    const result = await generateNegotiationEmail(
+      "Contrato de Locação",
+      [
+        {
+          categoria_dinamica: "Reajuste",
+          nivel_risco: "ALTO",
+          clausula_original: "Cláusula 5",
+          explicacao_risco: "Índice abusivo.",
+          sugestao_mercado: "Usar IPCA.",
+        },
+      ],
+      ["Cláusula de vistoria"]
+    );
+
+    expect(mockCreate).toHaveBeenCalledOnce();
+    const callArgs = mockCreate.mock.calls[0][0];
+    expect(callArgs.model).toBe("claude-sonnet-4-5-20250929");
+    expect(callArgs.system).toContain("advogado corporativo sênior");
+    expect(result).toBe(emailText);
   });
 });
 
