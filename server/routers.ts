@@ -11,7 +11,7 @@ import {
   getAnalysisById,
   deleteAnalysis,
 } from "./db";
-import { renderReportHtml, generatePdfBuffer } from "./pdf-report";
+import { generatePdfBuffer } from "./pdf-report";
 import { generateNegotiationEmail } from "./llm-analysis";
 import type { PontoAtencao } from "../shared/analysis";
 
@@ -116,14 +116,12 @@ export const appRouter = router({
           throw new Error("Análise não encontrada");
         }
 
-        const html = renderReportHtml(
+        const pdfBuffer = await generatePdfBuffer(
           record.tipoDocumento || "Contrato",
           record.resumoGeral || "",
           (record.pontosAtencao as PontoAtencao[]) || [],
           (record.clausulasFaltantes as string[]) || []
         );
-
-        const pdfBuffer = await generatePdfBuffer(html);
         return { pdfBase64: pdfBuffer.toString("base64") };
       }),
   }),

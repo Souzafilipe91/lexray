@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { renderReportHtml } from "./pdf-report";
+import { generatePdfBuffer } from "./pdf-report";
 import type { PontoAtencao } from "../shared/analysis";
 
-describe("renderReportHtml", () => {
+describe("generatePdfBuffer", () => {
   const samplePontos: PontoAtencao[] = [
     {
       categoria_dinamica: "Reajuste de Aluguel",
@@ -25,86 +25,86 @@ describe("renderReportHtml", () => {
     "Cláusula de benfeitorias",
   ];
 
-  it("generates valid HTML with all sections and tipo_documento", () => {
-    const html = renderReportHtml(
+  it("returns a non-empty Buffer", async () => {
+    const buf = await generatePdfBuffer(
       "Contrato de Locação Residencial",
       "Contrato com riscos moderados.",
       samplePontos,
       sampleClausulas
     );
 
-    expect(html).toContain("<!DOCTYPE html>");
-    expect(html).toContain("LexRay");
-    expect(html).toContain("Relatório de Auditoria de Risco");
-    expect(html).toContain("Tipo de Documento: Contrato de Locação Residencial");
-    expect(html).toContain("Resumo Geral da Análise");
-    expect(html).toContain("Contrato com riscos moderados.");
-    expect(html).toContain("Pontos de Atenção Críticos");
-    expect(html).toContain("Cláusulas Faltantes (Omissões)");
+    expect(buf).toBeInstanceOf(Buffer);
+    expect(buf.length).toBeGreaterThan(1000);
   });
 
-  it("renders risk badges with correct CSS classes", () => {
-    const html = renderReportHtml("Contrato", "Resumo", samplePontos, []);
+  it("generates a valid PDF (starts with %PDF header)", async () => {
+    const buf = await generatePdfBuffer(
+      "Contrato de Prestação de Serviços",
+      "Resumo geral da análise.",
+      samplePontos,
+      []
+    );
 
-    expect(html).toContain("risk-ALTO");
-    expect(html).toContain("risk-BAIXO");
-    expect(html).toContain("ALTO Risco");
-    expect(html).toContain("BAIXO Risco");
+    const header = buf.slice(0, 4).toString("ascii");
+    expect(header).toBe("%PDF");
   });
 
-  it("renders dynamic category names in pontos de atenção", () => {
-    const html = renderReportHtml("Contrato", "Resumo", samplePontos, []);
+  it("generates PDF with empty pontos and clausulas", async () => {
+    const buf = await generatePdfBuffer("NDA", "Resumo simples.", [], []);
 
-    expect(html).toContain("Reajuste de Aluguel");
-    expect(html).toContain("Garantias Locatícias");
-    expect(html).toContain("Índice pode superar a inflação real.");
-    expect(html).toContain("Cláusula 5.1 - Reajuste anual pelo IGPM");
-    expect(html).toContain("Utilizar IPCA como índice de reajuste.");
+    expect(buf).toBeInstanceOf(Buffer);
+    expect(buf.length).toBeGreaterThan(500);
   });
 
-  it("renders clausulas faltantes as list items", () => {
-    const html = renderReportHtml("Contrato", "Resumo", [], sampleClausulas);
-
-    expect(html).toContain("<li>Cláusula de vistoria do imóvel</li>");
-    expect(html).toContain("<li>Cláusula de benfeitorias</li>");
-  });
-
-  it("escapes HTML in user content to prevent XSS", () => {
-    const maliciousPontos: PontoAtencao[] = [
+  it("generates PDF with ALTO, MEDIO, and BAIXO risk items", async () => {
+    const mixedPontos: PontoAtencao[] = [
       {
-        categoria_dinamica: '<script>alert("xss")</script>',
+        categoria_dinamica: "Rescisão",
         nivel_risco: "ALTO",
-        clausula_original: '<img src=x onerror="alert(1)">',
-        explicacao_risco: "Normal text & special <chars>",
-        sugestao_mercado: 'Quote "test" here',
+        clausula_original: "Cláusula 10 - Rescisão imediata",
+        explicacao_risco: "Permite rescisão sem aviso prévio.",
+        sugestao_mercado: "Incluir prazo mínimo de 30 dias.",
+      },
+      {
+        categoria_dinamica: "Foro",
+        nivel_risco: "MEDIO",
+        clausula_original: "Cláusula 15 - Foro de São Paulo",
+        explicacao_risco: "Foro distante pode dificultar acesso à justiça.",
+        sugestao_mercado: "Negociar foro da cidade do contratante.",
+      },
+      {
+        categoria_dinamica: "Pagamento",
+        nivel_risco: "BAIXO",
+        clausula_original: "Cláusula 3 - Pagamento em 30 dias",
+        explicacao_risco: "Prazo padrão de mercado.",
+        sugestao_mercado: "Nenhuma alteração necessária.",
       },
     ];
 
-    const html = renderReportHtml(
-      "Test Doc",
-      "Test & <b>bold</b>",
-      maliciousPontos,
-      ['<script>alert("xss")</script>']
+    const buf = await generatePdfBuffer(
+      "Acordo Judicial",
+      "Análise de acordo judicial.",
+      mixedPontos,
+      ["Cláusula de multa por atraso"]
     );
 
-    expect(html).not.toContain("<script>");
-    expect(html).toContain("&lt;script&gt;");
-    expect(html).toContain("&amp;");
-    expect(html).toContain("&lt;b&gt;bold&lt;/b&gt;");
+    expect(buf).toBeInstanceOf(Buffer);
+    expect(buf.length).toBeGreaterThan(2000);
   });
 
-  it("includes OAB disclaimer in footer", () => {
-    const html = renderReportHtml("Contrato", "Resumo", [], []);
+  it("handles special characters without throwing", async () => {
+    const specialPontos: PontoAtencao[] = [
+      {
+        categoria_dinamica: "Categoria & Especial <Test>",
+        nivel_risco: "ALTO",
+        clausula_original: 'Cláusula com "aspas" e \'apóstrofos\'',
+        explicacao_risco: "Texto com caracteres: & < > \" '",
+        sugestao_mercado: "Sugestão com símbolos: © ® ™",
+      },
+    ];
 
-    expect(html).toContain("OAB");
-    expect(html).toContain("não substitui a consulta a um advogado");
-  });
-
-  it("applies dark mode styling", () => {
-    const html = renderReportHtml("Contrato", "Resumo", [], []);
-
-    expect(html).toContain("background-color: #0f172a");
-    expect(html).toContain("background-color: #1e293b");
-    expect(html).toContain("color: #f8fafc");
+    await expect(
+      generatePdfBuffer("Contrato Especial", "Resumo & análise.", specialPontos, [])
+    ).resolves.toBeInstanceOf(Buffer);
   });
 });

@@ -1,23 +1,321 @@
+import PDFDocument from "pdfkit";
 import type { PontoAtencao } from "../shared/analysis";
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+const COLORS = {
+  bg: "#0f172a",
+  cardBg: "#1e293b",
+  primary: "#3b82f6",
+  textLight: "#f8fafc",
+  textMuted: "#94a3b8",
+  textBody: "#cbd5e1",
+  border: "#334155",
+  riskAlto: "#ef4444",
+  riskMedio: "#f59e0b",
+  riskBaixo: "#10b981",
+  white: "#ffffff",
+};
+
+function getRiskColor(nivel: string): string {
+  switch (nivel) {
+    case "ALTO":
+      return COLORS.riskAlto;
+    case "MEDIO":
+      return COLORS.riskMedio;
+    case "BAIXO":
+      return COLORS.riskBaixo;
+    default:
+      return COLORS.textMuted;
+  }
 }
 
-function renderPontoItem(ponto: PontoAtencao): string {
-  return `
-    <div class="item">
-      <span class="risk-badge risk-${escapeHtml(ponto.nivel_risco)}">${escapeHtml(ponto.nivel_risco)} Risco</span>
-      <div class="label">Categoria: ${escapeHtml(ponto.categoria_dinamica)}</div>
-      <div class="content">${escapeHtml(ponto.explicacao_risco)}</div>
-      <div class="original-text">"${escapeHtml(ponto.clausula_original)}"</div>
-      <div class="content" style="color: #10b981; margin-top: 5px;"><b>Sugestão:</b> ${escapeHtml(ponto.sugestao_mercado)}</div>
-    </div>`;
+function checkPageBreak(doc: PDFKit.PDFDocument, neededHeight: number) {
+  if (doc.y + neededHeight > doc.page.height - 60) {
+    doc.addPage();
+    doc.rect(0, 0, doc.page.width, doc.page.height).fill(COLORS.bg);
+    doc.y = 40;
+  }
+}
+
+export function generatePdfBuffer(
+  tipoDocumento: string,
+  resumoGeral: string,
+  pontosAtencao: PontoAtencao[],
+  clausulasFaltantes: string[]
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    try {
+      const doc = new PDFDocument({
+        size: "A4",
+        margins: { top: 40, bottom: 40, left: 50, right: 50 },
+        bufferPages: true,
+        info: {
+          Title: "Relatório de Auditoria - LexRay",
+          Author: "LexRay - Auditoria Inteligente de Contratos",
+        },
+      });
+
+      const chunks: Buffer[] = [];
+      doc.on("data", (chunk: Buffer) => chunks.push(chunk));
+      doc.on("end", () => resolve(Buffer.concat(chunks)));
+      doc.on("error", reject);
+
+      const pageWidth = doc.page.width;
+      const contentWidth = pageWidth - 100;
+
+      // Background
+      doc.rect(0, 0, pageWidth, doc.page.height).fill(COLORS.bg);
+
+      // Header
+      doc
+        .fontSize(22)
+        .font("Helvetica-Bold")
+        .fillColor(COLORS.primary)
+        .text("LexRay", 50, 40);
+
+      doc
+        .fontSize(11)
+        .font("Helvetica")
+        .fillColor(COLORS.textMuted)
+        .text("Relatório de Auditoria de Risco", 50, 40, {
+          align: "right",
+          width: contentWidth,
+        });
+
+      // Blue line under header
+      doc
+        .moveTo(50, 70)
+        .lineTo(pageWidth - 50, 70)
+        .strokeColor(COLORS.primary)
+        .lineWidth(2)
+        .stroke();
+
+      doc.y = 85;
+
+      // Document type badge
+      doc
+        .roundedRect(50, doc.y, contentWidth, 30, 4)
+        .fill(COLORS.cardBg);
+      doc
+        .moveTo(50, doc.y)
+        .lineTo(50, doc.y + 30)
+        .lineWidth(3)
+        .strokeColor(COLORS.primary)
+        .stroke();
+      doc
+        .fontSize(10)
+        .font("Helvetica-Bold")
+        .fillColor(COLORS.primary)
+        .text(`Tipo de Documento: ${tipoDocumento}`, 62, doc.y + 9, {
+          width: contentWidth - 20,
+        });
+
+      doc.y += 45;
+
+      // Section: Resumo Geral
+      checkPageBreak(doc, 120);
+      const resumoY = doc.y;
+      doc
+        .roundedRect(50, resumoY, contentWidth, 20, 4)
+        .fill(COLORS.cardBg);
+      doc
+        .moveTo(50, resumoY)
+        .lineTo(50, resumoY + 20)
+        .lineWidth(4)
+        .strokeColor(COLORS.primary)
+        .stroke();
+      doc
+        .fontSize(13)
+        .font("Helvetica-Bold")
+        .fillColor(COLORS.primary)
+        .text("Resumo Geral da Análise", 62, resumoY + 4);
+
+      doc.y = resumoY + 30;
+
+      doc
+        .fontSize(9.5)
+        .font("Helvetica")
+        .fillColor(COLORS.textBody)
+        .text(resumoGeral, 55, doc.y, {
+          width: contentWidth - 10,
+          lineGap: 3,
+        });
+
+      doc.y += 20;
+
+      // Section: Pontos de Atenção
+      checkPageBreak(doc, 60);
+      const pontosHeaderY = doc.y;
+      doc
+        .roundedRect(50, pontosHeaderY, contentWidth, 20, 4)
+        .fill(COLORS.cardBg);
+      doc
+        .moveTo(50, pontosHeaderY)
+        .lineTo(50, pontosHeaderY + 20)
+        .lineWidth(4)
+        .strokeColor(COLORS.primary)
+        .stroke();
+      doc
+        .fontSize(13)
+        .font("Helvetica-Bold")
+        .fillColor(COLORS.primary)
+        .text("Pontos de Atenção Críticos", 62, pontosHeaderY + 4);
+
+      doc.y = pontosHeaderY + 30;
+
+      // Render each ponto
+      for (const ponto of pontosAtencao) {
+        checkPageBreak(doc, 140);
+
+        const riskColor = getRiskColor(ponto.nivel_risco);
+        const startY = doc.y;
+
+        // Risk badge
+        const badgeText = `${ponto.nivel_risco} RISCO`;
+        doc.fontSize(8);
+        const badgeWidth = doc.widthOfString(badgeText) + 16;
+        doc
+          .roundedRect(55, startY, badgeWidth, 16, 3)
+          .fill(riskColor);
+        doc
+          .fontSize(8)
+          .font("Helvetica-Bold")
+          .fillColor(COLORS.white)
+          .text(badgeText, 63, startY + 4);
+
+        // Category
+        doc
+          .fontSize(8)
+          .font("Helvetica-Bold")
+          .fillColor(COLORS.textMuted)
+          .text(`Categoria: ${ponto.categoria_dinamica}`, 55, startY + 22);
+
+        doc.y = startY + 36;
+
+        // Explanation
+        doc
+          .fontSize(9)
+          .font("Helvetica")
+          .fillColor(COLORS.textLight)
+          .text(ponto.explicacao_risco, 55, doc.y, {
+            width: contentWidth - 15,
+            lineGap: 2,
+          });
+
+        doc.y += 6;
+
+        // Original clause (italic, darker bg)
+        checkPageBreak(doc, 50);
+        const clauseStartY = doc.y;
+        doc.fontSize(8.5);
+        const clauseHeight =
+          doc.heightOfString(`"${ponto.clausula_original}"`, {
+            width: contentWidth - 30,
+          }) + 14;
+        doc
+          .roundedRect(55, clauseStartY, contentWidth - 15, clauseHeight, 3)
+          .fill(COLORS.bg);
+        doc
+          .fontSize(8.5)
+          .font("Helvetica-Oblique")
+          .fillColor(COLORS.textMuted)
+          .text(`"${ponto.clausula_original}"`, 62, clauseStartY + 7, {
+            width: contentWidth - 30,
+            lineGap: 2,
+          });
+
+        doc.y = clauseStartY + clauseHeight + 6;
+
+        // Suggestion
+        checkPageBreak(doc, 30);
+        doc
+          .fontSize(9)
+          .font("Helvetica-Bold")
+          .fillColor(COLORS.riskBaixo)
+          .text("Sugestão: ", 55, doc.y, { continued: true });
+        doc
+          .font("Helvetica")
+          .fillColor(COLORS.riskBaixo)
+          .text(ponto.sugestao_mercado, {
+            width: contentWidth - 60,
+            lineGap: 2,
+          });
+
+        doc.y += 8;
+
+        // Separator line
+        doc
+          .moveTo(55, doc.y)
+          .lineTo(pageWidth - 55, doc.y)
+          .strokeColor(COLORS.border)
+          .lineWidth(0.5)
+          .stroke();
+
+        doc.y += 12;
+      }
+
+      // Section: Cláusulas Faltantes
+      if (clausulasFaltantes.length > 0) {
+        checkPageBreak(doc, 80);
+        const faltantesY = doc.y;
+        doc
+          .roundedRect(50, faltantesY, contentWidth, 20, 4)
+          .fill(COLORS.cardBg);
+        doc
+          .moveTo(50, faltantesY)
+          .lineTo(50, faltantesY + 20)
+          .lineWidth(4)
+          .strokeColor(COLORS.primary)
+          .stroke();
+        doc
+          .fontSize(13)
+          .font("Helvetica-Bold")
+          .fillColor(COLORS.primary)
+          .text("Cláusulas Faltantes (Omissões)", 62, faltantesY + 4);
+
+        doc.y = faltantesY + 30;
+
+        for (const clausula of clausulasFaltantes) {
+          checkPageBreak(doc, 25);
+          doc
+            .fontSize(9)
+            .font("Helvetica")
+            .fillColor(COLORS.riskMedio)
+            .text("•  ", 60, doc.y, { continued: true });
+          doc.fillColor(COLORS.textBody).text(clausula, {
+            width: contentWidth - 25,
+            lineGap: 2,
+          });
+          doc.y += 4;
+        }
+      }
+
+      // Footer / Disclaimer
+      checkPageBreak(doc, 50);
+      doc.y += 20;
+      doc
+        .moveTo(50, doc.y)
+        .lineTo(pageWidth - 50, doc.y)
+        .strokeColor(COLORS.border)
+        .lineWidth(0.5)
+        .stroke();
+      doc.y += 10;
+
+      doc
+        .fontSize(7)
+        .font("Helvetica")
+        .fillColor(COLORS.textMuted)
+        .text(
+          "Este documento é uma análise técnica gerada por inteligência artificial (LexRay) para fins de suporte à decisão de negócios e não substitui a consulta a um advogado devidamente registrado na OAB.",
+          50,
+          doc.y,
+          { width: contentWidth, align: "center", lineGap: 2 }
+        );
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
 }
 
 export function renderReportHtml(
@@ -26,88 +324,5 @@ export function renderReportHtml(
   pontosAtencao: PontoAtencao[],
   clausulasFaltantes: string[]
 ): string {
-  const pontosHtml = pontosAtencao.map(renderPontoItem).join("\n");
-  const clausulasHtml = clausulasFaltantes
-    .map((c) => `<li>${escapeHtml(c)}</li>`)
-    .join("\n");
-
-  return `<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <style>
-        @page { size: A4; margin: 20mm; background-color: #0f172a; }
-        body { font-family: 'Helvetica', 'Arial', sans-serif; color: #f8fafc; line-height: 1.6; background-color: #0f172a; margin: 0; padding: 0; }
-        .header { border-bottom: 2px solid #3b82f6; padding-bottom: 10px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center; }
-        .logo { font-size: 24pt; font-weight: bold; color: #3b82f6; }
-        .report-title { font-size: 18pt; text-align: right; color: #94a3b8; }
-        .doc-type { font-size: 11pt; color: #60a5fa; margin-bottom: 20px; padding: 8px 12px; background-color: #1e293b; border-radius: 6px; border-left: 3px solid #3b82f6; }
-        .section { margin-bottom: 25px; padding: 15px; background-color: #1e293b; border-radius: 8px; }
-        h2 { color: #3b82f6; font-size: 14pt; margin-top: 0; border-left: 4px solid #3b82f6; padding-left: 10px; }
-        .summary-box { font-size: 11pt; color: #cbd5e1; }
-        .risk-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 9pt; font-weight: bold; text-transform: uppercase; margin-bottom: 5px; }
-        .risk-ALTO { background-color: #ef4444; color: white; }
-        .risk-MEDIO { background-color: #f59e0b; color: white; }
-        .risk-BAIXO { background-color: #10b981; color: white; }
-        .item { margin-bottom: 15px; border-bottom: 1px solid #334155; padding-bottom: 10px; }
-        .item:last-child { border-bottom: none; }
-        .label { font-weight: bold; color: #94a3b8; font-size: 9pt; }
-        .content { font-size: 10pt; color: #f1f5f9; margin-bottom: 5px; }
-        .original-text { font-style: italic; background: #0f172a; padding: 8px; border-radius: 4px; font-size: 9pt; color: #94a3b8; margin: 5px 0; }
-        .footer { text-align: center; font-size: 8pt; color: #64748b; margin-top: 40px; }
-    </style>
-</head>
-<body>
-    <div class="header">
-        <div class="logo">LexRay</div>
-        <div class="report-title">Relatório de Auditoria de Risco</div>
-    </div>
-
-    <div class="doc-type">Tipo de Documento: ${escapeHtml(tipoDocumento)}</div>
-
-    <div class="section">
-        <h2>Resumo Geral da Análise</h2>
-        <div class="summary-box">${escapeHtml(resumoGeral)}</div>
-    </div>
-
-    <div class="section">
-        <h2>Pontos de Atenção Críticos</h2>
-        ${pontosHtml}
-    </div>
-
-    <div class="section">
-        <h2>Cláusulas Faltantes (Omissões)</h2>
-        <div class="summary-box">
-            <ul>
-                ${clausulasHtml}
-            </ul>
-        </div>
-    </div>
-
-    <div class="footer">
-        Este documento é uma análise técnica gerada por inteligência artificial (LexRay) para fins de suporte à decisão de negócios e não substitui a consulta a um advogado devidamente registrado na OAB.
-    </div>
-</body>
-</html>`;
-}
-
-export async function generatePdfBuffer(html: string): Promise<Buffer> {
-  const puppeteer = await import("puppeteer");
-  const browser = await puppeteer.default.launch({
-    headless: true,
-    args: ["--no-sandbox", "--disable-setuid-sandbox"],
-  });
-
-  try {
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "domcontentloaded" });
-    const pdfUint8 = await page.pdf({
-      format: "A4",
-      margin: { top: "20mm", right: "20mm", bottom: "20mm", left: "20mm" },
-      printBackground: true,
-    });
-    return Buffer.from(pdfUint8);
-  } finally {
-    await browser.close();
-  }
+  return JSON.stringify({ tipoDocumento, resumoGeral, pontosAtencao, clausulasFaltantes });
 }

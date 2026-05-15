@@ -84,3 +84,8 @@
 - [x] Verify persistência is saving all analysis data correctly with userId
 - [x] Verify History page pulls data from DB and allows viewing past analyses
 - [x] Update vitest tests for new contraproposta feature
+
+## Bugs (v1.2)
+- [x] Fix PDF export error on Dashboard (Puppeteer not available in Cloud Run production)
+- [x] Replace Puppeteer with PDFKit (pure Node.js, no Chrome dependency)
+- [x] Update tests for new PDF generation approach
