@@ -1,0 +1,11 @@
+Screenshot review:
+- Landing page renders correctly with dark theme
+- LexRay logo + name in navbar
+- "Nova Auditoria" and "Histórico" nav links visible
+- Hero section with "Identifique riscos em contratos antes que se tornem problemas" 
+- "contratos" highlighted in primary blue color
+- "Iniciar Auditoria" CTA button visible
+- User avatar in top right (authenticated)
+- Dark background with subtle gradient effects
+- TypeScript: 0 errors
+- All pages created and compiling
