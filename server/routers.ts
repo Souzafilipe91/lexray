@@ -10,6 +10,7 @@ import {
   getAnalysesByUser,
   getAnalysisById,
   deleteAnalysis,
+  deleteAllUserData,
 } from "./db";
 import { generatePdfBuffer } from "./pdf-report";
 import { generateNegotiationEmail } from "./llm-analysis";
@@ -21,6 +22,12 @@ export const appRouter = router({
   auth: router({
     me: publicProcedure.query((opts) => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
+      return { success: true } as const;
+    }),
+    deleteAccount: protectedProcedure.mutation(async ({ ctx }) => {
+      await deleteAllUserData(ctx.user.id);
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;

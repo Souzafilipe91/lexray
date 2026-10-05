@@ -12,7 +12,7 @@ import {
   Lock,
   Zap,
 } from "lucide-react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 
 export default function Home() {
   const { isAuthenticated } = useAuth();
@@ -212,15 +212,53 @@ export default function Home() {
       </section>
 
       <footer className="border-t border-border/50 bg-background">
-        <div className="container py-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-primary" />
-            <span className="font-semibold">LexRay</span>
+        <div className="container py-10 flex flex-col gap-6">
+          <div className="flex flex-col md:flex-row items-start justify-between gap-6">
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
+                <span className="font-semibold">LexRay</span>
+              </div>
+              <p className="text-sm text-muted-foreground max-w-xs">
+                Auditoria inteligente de contratos jurídicos.<br />
+                Ferramenta de apoio — não substitui consultoria jurídica.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-8">
+              <div>
+                <p className="text-sm font-semibold text-foreground mb-2">Legal</p>
+                <ul className="space-y-1">
+                  <li><Link href="/privacy" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Política de Privacidade</Link></li>
+                  <li><Link href="/terms" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Termos de Serviço</Link></li>
+                  <li><Link href="/delete-account" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Excluir minha conta</Link></li>
+                </ul>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-foreground mb-2">Contato</p>
+                <ul className="space-y-1">
+                  <li>
+                    <a href="mailto:contato@lexray.com.br" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                      contato@lexray.com.br
+                    </a>
+                  </li>
+                  <li>
+                    <a href="mailto:privacidade@lexray.com.br" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                      privacidade@lexray.com.br
+                    </a>
+                  </li>
+                  <li className="text-sm text-muted-foreground">Sorocaba, SP, Brasil</li>
+                </ul>
+              </div>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()} LexRay. Ferramenta de apoio — não
-            substitui consultoria jurídica.
-          </p>
+          <div className="border-t border-border/50 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              &copy; {new Date().getFullYear()} LexRay. Todos os direitos reservados.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Em conformidade com LGPD (Lei 13.709/2018) e Estatuto da OAB (Lei 8.906/94).
+            </p>
+          </div>
         </div>
       </footer>
     </div>

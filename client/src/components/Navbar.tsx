@@ -59,17 +59,19 @@ export default function Navbar() {
                   variant="ghost"
                   size="icon"
                   onClick={() => setMobileOpen(!mobileOpen)}
+                  aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
+                  aria-expanded={mobileOpen}
                 >
                   {mobileOpen ? (
-                    <X className="h-5 w-5" />
+                    <X className="h-5 w-5" aria-hidden="true" />
                   ) : (
-                    <Menu className="h-5 w-5" />
+                    <Menu className="h-5 w-5" aria-hidden="true" />
                   )}
                 </Button>
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-2 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <button className="flex items-center gap-2 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Menu do usuário" aria-haspopup="true">
                     <Avatar className="h-8 w-8 border">
                       <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
                         {user?.name?.charAt(0).toUpperCase() || "U"}

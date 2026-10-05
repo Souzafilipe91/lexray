@@ -9,6 +9,10 @@ import Upload from "./pages/Upload";
 import Dashboard from "./pages/Dashboard";
 import History from "./pages/History";
 import AnalysisDetail from "./pages/AnalysisDetail";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
+import TermsOfService from "./pages/TermsOfService";
+import DeleteAccount from "./pages/DeleteAccount";
+import CookieConsent from "./components/CookieConsent";
 
 function Router() {
   return (
@@ -18,6 +22,9 @@ function Router() {
       <Route path="/dashboard/:id" component={Dashboard} />
       <Route path="/history" component={History} />
       <Route path="/analysis/:id" component={AnalysisDetail} />
+      <Route path="/privacy" component={PrivacyPolicy} />
+      <Route path="/terms" component={TermsOfService} />
+      <Route path="/delete-account" component={DeleteAccount} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
@@ -31,6 +38,7 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <Router />
+          <CookieConsent />
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

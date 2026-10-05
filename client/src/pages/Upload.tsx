@@ -15,7 +15,7 @@ import {
   Scale,
 } from "lucide-react";
 import { useCallback, useState, useRef, useEffect } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -312,9 +312,15 @@ export default function Upload() {
                       checked={termsAccepted}
                       onChange={(e) => setTermsAccepted(e.target.checked)}
                       className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
+                      aria-required="true"
+                      id="terms-consent"
                     />
                     <span>
-                      Li e aceito os termos acima. Entendo que esta análise é
+                      Li e aceito os{" "}
+                      <Link href="/terms" className="text-primary underline" target="_blank">Termos de Serviço</Link>
+                      {" "}e a{" "}
+                      <Link href="/privacy" className="text-primary underline" target="_blank">Política de Privacidade</Link>
+                      . Tenho 18 anos ou mais e entendo que esta análise é
                       informativa e não constitui parecer jurídico.
                     </span>
                   </label>

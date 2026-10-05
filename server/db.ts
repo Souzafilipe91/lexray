@@ -149,3 +149,11 @@ export async function deleteAnalysis(id: number, userId: number) {
     .delete(analyses)
     .where(and(eq(analyses.id, id), eq(analyses.userId, userId)));
 }
+
+export async function deleteAllUserData(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.delete(analyses).where(eq(analyses.userId, userId));
+  await db.delete(users).where(eq(users.id, userId));
+}
