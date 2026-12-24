@@ -14,6 +14,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // The SDK is mocked in tests; the client only checks that a key exists
+    env: { ANTHROPIC_API_KEY: "test-key" },
     include: ["server/**/*.test.ts", "server/**/*.spec.ts"],
   },
 });

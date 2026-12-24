@@ -1,26 +1,12 @@
 {
   "version": "7",
-  "dialect": "mysql",
+  "dialect": "postgresql",
   "entries": [
     {
       "idx": 0,
-      "version": "5",
-      "when": 1778516912870,
-      "tag": "0000_soft_human_cannonball",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "5",
-      "when": 1778517393376,
-      "tag": "0001_overjoyed_sue_storm",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "5",
-      "when": 1778783536137,
-      "tag": "0002_yummy_wildside",
+      "version": "7",
+      "when": 1781038629665,
+      "tag": "0000_living_famine",
       "breakpoints": true
     }
   ]

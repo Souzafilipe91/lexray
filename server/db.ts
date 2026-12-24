@@ -1,5 +1,6 @@
 import { desc, eq, and } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/mysql2";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 import { InsertUser, users, analyses, InsertAnalysis } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
@@ -8,7 +9,8 @@ let _db: ReturnType<typeof drizzle> | null = null;
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      _db = drizzle(process.env.DATABASE_URL);
+      const client = postgres(process.env.DATABASE_URL, { prepare: false });
+      _db = drizzle(client);
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;
@@ -29,12 +31,10 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   }
 
   try {
-    const values: InsertUser = {
-      openId: user.openId,
-    };
+    const values: InsertUser = { openId: user.openId };
     const updateSet: Record<string, unknown> = {};
 
-    const textFields = ["name", "email", "loginMethod"] as const;
+    const textFields = ["name", "email", "loginMethod", "passwordHash"] as const;
     type TextField = (typeof textFields)[number];
 
     const assignNullable = (field: TextField) => {
@@ -70,7 +70,8 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     await db
       .insert(users)
       .values(values)
-      .onDuplicateKeyUpdate({
+      .onConflictDoUpdate({
+        target: users.openId,
         set: updateSet,
       });
   } catch (error) {
@@ -99,16 +100,8 @@ export async function createAnalysis(data: InsertAnalysis) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  const result = await db.insert(analyses).values(data);
-  const insertId = result[0].insertId;
-
-  const rows = await db
-    .select()
-    .from(analyses)
-    .where(eq(analyses.id, insertId))
-    .limit(1);
-
-  return rows[0];
+  const result = await db.insert(analyses).values(data).returning();
+  return result[0];
 }
 
 export async function getAnalysesByUser(userId: number) {
@@ -148,6 +141,19 @@ export async function deleteAnalysis(id: number, userId: number) {
   await db
     .delete(analyses)
     .where(and(eq(analyses.id, id), eq(analyses.userId, userId)));
+}
+
+export async function getUserByEmail(email: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, email))
+    .limit(1);
+
+  return result.length > 0 ? result[0] : undefined;
 }
 
 export async function deleteAllUserData(userId: number) {

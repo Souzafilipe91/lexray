@@ -1,1 +1,0 @@
-ALTER TABLE `analyses` ADD `tipoDocumento` varchar(256);

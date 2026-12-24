@@ -9,7 +9,7 @@ function getClient(): Anthropic {
   return new Anthropic({ apiKey: ENV.anthropicApiKey });
 }
 
-const MODEL = "claude-sonnet-4-5-20250929";
+const MODEL = "claude-haiku-4-5-20251001";
 
 const SYSTEM_PROMPT = `Você é um auditor jurídico sênior do Direito Brasileiro.
 
@@ -55,7 +55,7 @@ export async function analyzeContract(
 
   const response = await client.messages.create({
     model: MODEL,
-    max_tokens: 4096,
+    max_tokens: 8192,
     system: SYSTEM_PROMPT,
     messages: [
       {
@@ -80,6 +80,7 @@ export async function analyzeContract(
   try {
     parsed = JSON.parse(rawJson);
   } catch {
+    console.error("[LLM] JSON parse failed. Raw response:\n", rawJson.slice(0, 500));
     const jsonMatch = rawJson.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
       throw new Error("Could not extract valid JSON from Anthropic response");
